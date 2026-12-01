@@ -168,6 +168,7 @@ let defaultDeckLoadInProgress = false;
 let fingerprintRegistrationSequence = 0;
 const fingerprintRegistrationByContent = Object.create(null);
 const pendingFingerprintRegistrations = new Map();
+let resetInProgress = false;
 
 let cards = loadCards();
 let deckIdentity = loadDeckIdentity();
@@ -604,6 +605,7 @@ function loadCards() {
 }
 
 function saveCards(nextCards, deckId = activeDeckId) {
+  if (resetInProgress) return false;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCards));
     storageWarning = "";
@@ -680,7 +682,7 @@ async function registerDeckFingerprint(deckCards, deckId) {
   pendingFingerprintRegistrations.set(canonicalContent, { deckId, registrationSequence, completion });
   try {
     const digest = await fingerprintDeck(deckCards);
-    if (!digest || !isValidDeckId(deckId) || fingerprintRegistrationByContent[canonicalContent] !== registrationSequence) return;
+    if (resetInProgress || !digest || !isValidDeckId(deckId) || fingerprintRegistrationByContent[canonicalContent] !== registrationSequence) return;
     deckIdentity.fingerprints[digest] = deckId;
     try { localStorage.setItem(DECK_IDENTITY_KEY, JSON.stringify(deckIdentity)); } catch { /* the deck remains usable without identity persistence */ }
   } finally {
@@ -815,6 +817,7 @@ async function restoreContextMeaningsForSavedCards() {
       }
     }));
 
+    if (resetInProgress) return;
     let changed = false;
     const updatedCards = cards.map((card) => {
       let cardChanged = false;
@@ -855,7 +858,7 @@ function showScreen(name, onShown = () => {}) {
     onShown();
   };
   if (currentScreen === nextScreen) { update(); return; }
-  if (typeof document.startViewTransition === "function") document.startViewTransition(update);
+  if (typeof document.startViewTransition === "function" && !window.JapaneseCardsTutorial?.active) document.startViewTransition(update);
   else update();
 }
 
@@ -867,6 +870,8 @@ function returnFromDeckFeature() {
 // Android can apply its normal behavior; all in-app screens use their existing
 // cancellation paths, including their loading and form guards.
 window.JapaneseCardsHandleBack = function handleSystemBack() {
+  if (resetInProgress) return true;
+  if (window.JapaneseCardsTutorial?.active) { window.JapaneseCardsTutorial.skip(); return true; }
   if (overwriteDialog.open) { overwriteDialog.close("cancel"); return true; }
   const language = window.JapaneseCardsLanguageNavigation;
   if (language?.isSelectorVisible()) return language.backFromSelector();
@@ -1142,6 +1147,7 @@ function removeDeckCard(index) {
 }
 
 function closeDeckMenu() {
+  if (window.JapaneseCardsTutorial?.keepsMenuOpen) return;
   deckTools.classList.remove("is-open");
   deckToolsButton.setAttribute("aria-expanded", "false");
 }
@@ -1157,6 +1163,44 @@ let exportToastTimeout = null;
 function openSettings() {
   closeDeckMenu();
   showScreen("settings");
+}
+
+async function resetUserSetup() {
+  if (resetInProgress || !window.confirm("Reset settings, learning history, and cached app data? Your current deck will be kept. The app will restart.")) return;
+  const button = document.querySelector("#reset-setup-button");
+  const app = document.querySelector(".app-shell");
+  const previousInert = app.inert;
+  resetInProgress = true;
+  button.disabled = true;
+  app.inert = true;
+  try {
+    if (window.caches) {
+      const names = await window.caches.keys();
+      await Promise.all(names.filter(name => /^japanese-cards(?:[.-]|$)/.test(name)).map(name => window.caches.delete(name)));
+    }
+    if (window.indexedDB) {
+      const databases = window.indexedDB.databases ? await window.indexedDB.databases() : [];
+      const names = new Set(["japanese-cards-settings", ...databases.map(database => database.name)
+        .filter(name => /^japanese-cards(?:[.-]|$)/.test(name))]);
+      await Promise.all([...names].map(name => new Promise((resolve, reject) => {
+        const request = window.indexedDB.deleteDatabase(name);
+        request.onsuccess = resolve;
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error("App database is in use."));
+      })));
+    }
+    // Keep the deck key untouched. Clear preferences last, immediately before reload, so older async work cannot restore them.
+    for (const storage of [localStorage, sessionStorage]) {
+      const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+      keys.filter(key => key !== STORAGE_KEY && /^japanese-cards(?:[.-]|$)/.test(key)).forEach(key => storage.removeItem(key));
+    }
+    window.location.reload();
+  } catch {
+    resetInProgress = false;
+    button.disabled = false;
+    app.inert = previousInert;
+    window.alert("Reset could not finish. Your current deck was kept. Please try again.");
+  }
 }
 
 function exportDeck() {
@@ -1252,7 +1296,9 @@ async function importDeck(file) {
 }
 
 function startPractice() {
-  if (cards.length === 0) {
+  const tutorialSession = window.JapaneseCardsTutorial?.session;
+  const sourceCards = tutorialSession?.cards || cards;
+  if (sourceCards.length === 0) {
     document.querySelector("#deck-count").textContent = "Add your first word to start practicing or import a deck.";
     deckCount.classList.remove("is-empty-prompt");
     void deckCount.offsetWidth;
@@ -1260,17 +1306,17 @@ function startPractice() {
     return;
   }
   const fromEnglish = originLanguage.value === "english";
-  const allMeaningCount = cards.reduce((total, card) => total + card.meanings.length, 0);
-  const sessionSize = selectedSessionSize === "all" ? allMeaningCount : selectedSessionSize;
+  const allMeaningCount = sourceCards.reduce((total, card) => total + card.meanings.length, 0);
+  const sessionSize = tutorialSession ? 5 : selectedSessionSize === "all" ? allMeaningCount : selectedSessionSize;
   cancelPracticeTimers();
   sessionDeckId = activeDeckId;
   sessionDirection = fromEnglish ? "english" : "japanese";
   const learningSnapshot = loadLearningStore();
-  const weightSnapshot = new Map(cards.map((card) => [card, learningWeightFromStore(card, learningSnapshot, sessionDeckId, sessionDirection)]));
+  const weightSnapshot = new Map(sourceCards.map((card) => [card, learningWeightFromStore(card, learningSnapshot, sessionDeckId, sessionDirection)]));
   const weightForCard = (card) => weightSnapshot.get(card) || 1;
   practiceTarget = sessionSize;
-  practiceDeck = fromEnglish ? [] : createPracticeDeck(cards, sessionSize, Math.random, weightForCard);
-  englishPracticeRun = fromEnglish ? createMeaningPracticeRun(cards, Math.random, weightForCard) : null;
+  practiceDeck = fromEnglish ? [] : createPracticeDeck(sourceCards, sessionSize, Math.random, weightForCard);
+  englishPracticeRun = fromEnglish ? createMeaningPracticeRun(sourceCards, Math.random, weightForCard) : null;
   practiceIndex = 0;
   reviewIndex = null;
   shownPracticeIndices = new Set();
@@ -1279,6 +1325,7 @@ function startPractice() {
   practicePhase = "guessing";
   attemptGrades = Array.from({ length: practiceTarget }, () => null);
   showScreen("practice");
+  window.JapaneseCardsTutorial?.onPracticeStart?.();
   renderPracticeCard();
 }
 
@@ -1331,6 +1378,7 @@ function renderPracticeCard(entranceAnimation = "") {
   flashcard.setAttribute("aria-expanded", String(showFullCard));
   progressLabel.textContent = `${practiceIndex} of ${practiceTarget} completed`;
   renderSessionProgress();
+  window.JapaneseCardsTutorial?.onPracticeCard?.(practiceIndex, isReviewing);
 }
 
 function renderJapaneseWord(container, card) {
@@ -1519,6 +1567,7 @@ function finishFlip(generation) {
   rememberLaterButton.disabled = reviewIndex !== null;
   rememberLaterButton.classList.toggle("is-active", reviewIndex === null);
   renderSessionProgress();
+  window.JapaneseCardsTutorial?.onPracticeReveal?.(practiceIndex);
 }
 
 flashcardInner.addEventListener("transitionend", (event) => {
@@ -1629,6 +1678,7 @@ function handleFlashcardAction() {
 }
 
 function finishPracticeAdvance(entranceAnimation = "is-swipe-enter-from-right") {
+  if (window.JapaneseCardsTutorial?.beforePracticeAdvance?.(() => finishPracticeAdvance(entranceAnimation))) return;
   if (practiceIndex === practiceTarget - 1) {
     progressLabel.textContent = `${practiceTarget} of ${practiceTarget} completed`;
     renderPracticeSummary();
@@ -1673,6 +1723,7 @@ function renderPracticeSummary() {
   practiceSummary.hidden = false;
   rememberLaterButton.disabled = true;
   rememberLaterButton.classList.remove("is-active");
+  window.JapaneseCardsTutorial?.onPracticeSummary?.();
 }
 
 function advancePractice() {
@@ -2005,12 +2056,6 @@ async function openDefaultDecks() {
       file: deck.spanishFile || deck.file,
     })) : catalog.decks;
     renderDefaultDecks(decks);
-    const importButton = document.createElement("button");
-    importButton.className = "default-deck-option own-deck-option";
-    importButton.type = "button";
-    importButton.textContent = "Import my own deck";
-    importButton.addEventListener("click", () => importFile.click());
-    defaultDeckList.append(importButton);
     defaultDecksStatus.textContent = "";
   } catch (error) {
     defaultDecksStatus.textContent = defaultDeckErrorMessage("decks/manifest.json", error);
@@ -2021,12 +2066,23 @@ async function openDefaultDecks() {
     retryButton.addEventListener("click", openDefaultDecks, { once: true });
     defaultDeckList.replaceChildren(retryButton);
     console.error("Unable to load default deck catalog:", error);
+  } finally {
+    const importButton = document.createElement("button");
+    importButton.className = "default-deck-option own-deck-option";
+    importButton.type = "button";
+    importButton.textContent = "Import my own deck";
+    importButton.addEventListener("click", () => importFile.click());
+    defaultDeckList.append(importButton);
   }
 }
 
 function renderDefaultDecks(decks) {
   defaultDecksCount.textContent = decks.length === 1 ? "1 available" : `${decks.length} available`;
-  const fragment = document.createDocumentFragment();
+  const options = document.createElement("div");
+  options.id = "starter-deck-options";
+  options.className = "starter-deck-options";
+  options.setAttribute("role", "group");
+  options.setAttribute("aria-label", "Starter decks");
   decks.forEach((deck) => {
     if (typeof deck.id !== "string" || typeof deck.name !== "string" || typeof deck.file !== "string" || !Number.isInteger(deck.count) || deck.count < 1) return;
     const button = document.createElement("button");
@@ -2038,9 +2094,9 @@ function renderDefaultDecks(decks) {
     description.textContent = `${deck.count} ${deck.count === 1 ? "card" : "cards"}`;
     button.append(name, description);
     button.addEventListener("click", () => requestDefaultDeckLoad(deck));
-    fragment.append(button);
+    options.append(button);
   });
-  defaultDeckList.replaceChildren(fragment);
+  defaultDeckList.replaceChildren(options);
 }
 
 function requestDefaultDeckLoad(deck) {
@@ -2241,6 +2297,7 @@ document.addEventListener("keydown", (event) => {
 });
 document.querySelector("#export-action").addEventListener("click", exportDeck);
 document.querySelector("#settings-button").addEventListener("click", openSettings);
+document.querySelector("#reset-setup-button").addEventListener("click", resetUserSetup);
 window.addEventListener("japanese-cards:show-settings", openSettings);
 document.querySelectorAll("[data-go-settings]").forEach(button => button.addEventListener("click", openSettings));
 document.querySelector("#about-button").addEventListener("click", () => showScreen("about"));

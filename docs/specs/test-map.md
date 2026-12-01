@@ -4,6 +4,8 @@ All filenames below are under `tests/`. The suite uses Node's built-in runner, a
 
 Focused command: `node --test tests/<file>.test.js`. Full maintenance suite: `node --test tests/*.test.js` from project root. Some tests rebuild data in temporary directories or read large archives; use focused tests during local iteration. `node scripts/benchmark-example-search.mjs` reports cold/repeated timings, while regression tests use deterministic work counts. Android Gradle checks are in [platforms](platforms.md).
 
+Optional browser proof: `node --test tests/tutorial-browser.test.js` runs when Playwright is resolvable (through a local install or `NODE_PATH`); otherwise its sixteen cases report skipped. Install Playwright's Chromium or set `JAPANESE_CARDS_BROWSER_CHANNEL=msedge` to use installed Edge. The harness serves local runtime assets on an ephemeral loopback port and uses fresh browser contexts. No browser dependency is required for the ordinary Node suite.
+
 ## Complete file map
 
 | Subsystem | Test files | Evidence |
@@ -13,6 +15,7 @@ Focused command: `node --test tests/<file>.test.js`. Full maintenance suite: `no
 | Form reset/edit return | `card-form-reset.test.js`, `edit-return-position.test.js` | Dependent fields, edit/cancel state and scroll |
 | Practice and history | `practice-swipe.test.js` | Gestures/timing, grades/review, identity/fingerprint races, summary |
 | Language and general UI | `language-selection.test.js`, `ui-configuration.test.js` | Persistence, migration, settings, loading, static config |
+| Tutorial parts and setup reset (optional Playwright) | `tutorial-browser.test.js` | 15/10 counters and Maybe later, direct i launch, Space actions/repeat/release, hover/emphasis/position, beginner examples/annotations, both language/session directions, real grading/history, one-time reminders, result retention, replay/skip, reset/cache safety |
 | Export and popup | `export-storage.test.js`, `word-popup-interactions.test.js` | Adapter, URL cleanup, Back, contextual fallback, saved migrations, real lookup, PWA paths |
 | Search and performance | `example-search.test.js`, `example-search-edge.test.js`, `example-search-performance.test.js` | Meaning parsing, normalized keys, ranking, distance reference matrix, shared normalization/cache work |
 | Service/controller workflow | `example-suggestions.test.js`, `example-next.test.js`, `example-workflow.test.js` | Async guards, cache/retry/isolation, cycling, real form/corpus/analysis/export integration |
@@ -29,7 +32,7 @@ Focused command: `node --test tests/<file>.test.js`. Full maintenance suite: `no
 
 - Fake DOM and static source checks cannot establish rendered layout, actual focus/accessibility behavior, real touch gestures, or every browser event sequence.
 - Corpus integrity/reproducibility establishes consistent output, not universal linguistic accuracy. Most expanded-corpus annotations are automatic; full Spanish output lacks independent proofreading.
-- No comprehensive browser end-to-end suite, native Downloads permission integration, or verified full PWA offline scenario is demonstrated by these test files.
+- Browser end-to-end coverage is limited to the optional tutorial workflow; there is no comprehensive app-wide browser suite, native Downloads permission integration, or verified full PWA offline scenario.
 - Some behavior is documented from implementation alone (for example PWA network exception versus HTTP error fallback and native file collision handling). Do not label these paths tested merely because adjacent configuration tests exist.
 
 For a behavior change, run the owning tests and relevant boundary tests. For documentation-only work, verify links, source symbols, test inventory, and diff whitespace. Report actual commands/results; do not infer success from test names.

@@ -6,7 +6,7 @@ const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const projectDirectory = path.resolve(scriptDirectory, "..");
 const sourceDirectory = path.resolve(projectDirectory, "..");
 const webDirectory = path.join(projectDirectory, "www");
-const sharedFiles = ["index.html", "styles.css", "app.js", "export-storage.js", "deck-core.js", "word-form-lookup.js", "example-search.js", "example-suggestions.js", "language.js"];
+const sharedFiles = ["index.html", "styles.css", "app.js", "export-storage.js", "deck-core.js", "word-form-lookup.js", "example-search.js", "example-suggestions.js", "language.js", "tutorial.js"];
 
 await mkdir(webDirectory, { recursive: true });
 await Promise.all(sharedFiles.map((file) => copyFile(

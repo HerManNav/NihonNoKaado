@@ -67,22 +67,27 @@
         <div class="home-content">
           <h1 id="app-title">Japanese Cards</h1>
 
-          <label class="field-label" for="origin-language">Show me</label>
-          <select id="origin-language" class="select-control">
-            <option value="japanese">Japanese first</option>
-            <option value="english">English first</option>
-          </select>
-          <p class="field-label session-label">Cards per session</p>
-          <div class="session-options" role="group" aria-label="Cards per practice session">
-            <button class="session-option is-selected" type="button" data-session-size="5" aria-pressed="true">5</button>
-            <button class="session-option" type="button" data-session-size="10" aria-pressed="false">10</button>
-            <button class="session-option" type="button" data-session-size="20" aria-pressed="false">20</button>
-            <button class="session-option session-option-wide" type="button" data-session-size="all" aria-pressed="false">Whole deck</button>
+          <div id="practice-direction-controls" class="home-setting-group">
+            <label class="field-label" for="origin-language">Show me</label>
+            <select id="origin-language" class="select-control">
+              <option value="japanese">Japanese first</option>
+              <option value="english">English first</option>
+            </select>
           </div>
-          <button id="start-button" class="primary-button" type="button">Start session</button>
+          <div id="session-setup-controls" class="home-setting-group">
+            <p class="field-label session-label">Cards per session</p>
+            <div class="session-options" role="group" aria-label="Cards per practice session">
+              <button class="session-option is-selected" type="button" data-session-size="5" aria-pressed="true">5</button>
+              <button class="session-option" type="button" data-session-size="10" aria-pressed="false">10</button>
+              <button class="session-option" type="button" data-session-size="20" aria-pressed="false">20</button>
+              <button class="session-option session-option-wide" type="button" data-session-size="all" aria-pressed="false">Whole deck</button>
+            </div>
+            <button id="start-button" class="primary-button" type="button">Start session</button>
+          </div>
           <p id="deck-count" class="subtle-text" aria-live="polite"></p>
         </div>
         <div id="deck-actions" class="deck-actions">
+          <button id="learning-demo-button" class="learning-demo-button" type="button" aria-label="Learning session tutorial" title="Learning session tutorial">i</button>
           <button id="add-button" class="add-button" type="button" aria-label="View deck" title="View deck">+</button>
           <input id="import-file" type="file" accept=".json,application/json" hidden />
         </div>
@@ -124,8 +129,10 @@
         <section id="practice-summary" class="practice-summary" aria-labelledby="practice-summary-title" hidden>
           <h1 id="practice-summary-title">Session complete</h1>
           <p id="summary-correct" class="summary-correct"></p>
-          <h2 id="summary-missed-title">Failed cards</h2>
-          <ul id="summary-missed-list" class="summary-missed-list"></ul>
+          <div id="summary-failed-cards">
+            <h2 id="summary-missed-title">Failed cards</h2>
+            <ul id="summary-missed-list" class="summary-missed-list"></ul>
+          </div>
           <button id="summary-back-button" class="primary-button" type="button">Back to main</button>
         </section>
         <p id="practice-announcement" class="visually-hidden" role="status" aria-live="polite"></p>
@@ -227,6 +234,8 @@
           <h1 id="settings-title">Settings</h1>
           <div class="settings-options">
             <button id="language-back-button" class="settings-option" type="button"><span>Language</span><span aria-hidden="true">›</span></button>
+            <button id="reset-setup-button" class="settings-option" type="button"><span>Reset setup</span><span aria-hidden="true">›</span></button>
+            <button id="tutorial-button" class="settings-option" type="button"><span>Tutorial</span><span aria-hidden="true">›</span></button>
             <button id="about-button" class="settings-option" type="button"><span>About</span><span aria-hidden="true">›</span></button>
           </div>
         </div>
@@ -283,5 +292,6 @@
       </form>
     </dialog>
     <script src="language.js" defer></script>
+    <script src="tutorial.js" defer></script>
   </body>
 </html>

@@ -6,7 +6,7 @@ Read this index and one matching spec; follow another link only when the task cr
 
 | Task or feature | Spec |
 | --- | --- |
-| Startup, language, settings/about, screens, system Back | [Navigation and language](navigation-language.md) |
+| Startup, language, first-use tutorial, settings/about, screens, system Back | [Navigation and language](navigation-language.md) |
 | Inline entry, card form, editing, duplicate overwrite, deck filtering | [Deck editing](deck-editing.md) |
 | JSON compatibility, persistence, identity, learning history, export | [Data and storage](data-storage.md) |
 | Sessions, grading, gestures, progress/review, summary | [Practice](practice.md) |

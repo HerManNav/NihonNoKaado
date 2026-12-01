@@ -6,13 +6,13 @@ Serve repository root over HTTP, then open `index.html`; direct filesystem openi
 
 ## PWA
 
-`android-pwa/index.html` displays `../index.html` in an iframe and registers `sw.js` with `./` scope. Manifest/icons provide install metadata. `sw.js` currently uses `japanese-cards-pwa-v69`, precaches wrapper/runtime, catalog/index, and 50/100-card English/Spanish decks. It does not precache the large lookup or all example parts.
+`android-pwa/index.html` displays `../index.html` in an iframe and registers `sw.js` with `./` scope. Manifest/icons provide install metadata. `sw.js` currently uses `japanese-cards-pwa-v74`, precaches wrapper/runtime (including `tutorial.js`), catalog/index, and 50/100-card English/Spanish decks. It does not precache the large lookup or all example parts.
 
 Fetch policy is network-first for same-origin GET. Successful responses are cached; network exceptions fall back to matching cache, with wrapper fallback for navigation. HTTP error responses do not trigger the exception fallback. Activation removes older caches with the app prefix and claims clients. Larger decks/parts can be available after fetch/cache; full offline operation, especially iframe control across service-worker scope, must be checked in a real browser. Existing tests only prove precache paths exist, not complete offline readiness. Review cache version when changing shipped runtime assets.
 
 ## Capacitor Android
 
-`android-app/package.json` owns Capacitor dependencies and commands. `scripts/copy-web.mjs` copies nine shared root files into generated `android-app/www/`, recreates its deck directory, and copies only catalog, lookup files, all catalog English/Spanish decks, example manifest, and every listed example part. It rejects path escape and omits maintenance archives. Treat copied assets and Android public assets as generated; edit shared root sources first.
+`android-app/package.json` owns Capacitor dependencies and commands. `scripts/copy-web.mjs` copies ten shared root files (including `tutorial.js`) into generated `android-app/www/`, recreates its deck directory, and copies only catalog, lookup files, all catalog English/Spanish decks, example manifest, and every listed example part. It rejects path escape and omits maintenance archives. Treat copied assets and Android public assets as generated; edit shared root sources first.
 
 From `android-app/`:
 

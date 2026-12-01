@@ -59,6 +59,7 @@ function makeHarness() {
     fingerprintRegistrationSequence: 0,
     fingerprintRegistrationByContent: Object.create(null),
     pendingFingerprintRegistrations: new Map(),
+    resetInProgress: false,
     flashcard,
     window: { setTimeout(fn, delay = 0) { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; }, clearTimeout(id) { timers.delete(id); }, matchMedia: () => ({ matches: false }) },
     setTimeout: (...args) => context.window.setTimeout(...args),
@@ -397,6 +398,20 @@ test("an ID-free exact reimport waits for the current saved-deck fingerprint", a
   releaseHash("c".repeat(64));
   await registering;
   assert.equal(await resolving, "custom:existing");
+});
+
+test("a fingerprint finishing during setup reset cannot restore identity storage", async () => {
+  const { context, stored } = makeHarness();
+  let releaseHash;
+  context.fingerprintDeck = () => new Promise(resolve => { releaseHash = resolve; });
+  const register = await vm.runInContext(`(async () => { async ${functionSource("registerDeckFingerprint")} return registerDeckFingerprint; })()`, context);
+  const pending = register([{ japanese: "neko", meanings: ["cat"] }], "custom:old");
+  context.resetInProgress = true;
+  releaseHash("a".repeat(64));
+  await pending;
+  assert.equal(stored.has("japanese-cards.deck-identity.v1"), false);
+  assert.equal(Object.keys(context.deckIdentity.fingerprints).length, 0);
+  assert.equal(context.pendingFingerprintRegistrations.size, 0);
 });
 
 test("feedback layout, miss action, summary, and responsive gesture affordances exist", () => {

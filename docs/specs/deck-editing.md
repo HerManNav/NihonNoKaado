@@ -16,6 +16,8 @@ Duplicates use trimmed, lowercased Japanese headwords. New entry matching an exi
 - The Japanese input filters existing deck cards, both in inline deck entry and add-form matches. Results retain source card indices so edit/remove affect the correct card.
 - `searchDeckCards` uses case-insensitive, trimmed literal substrings first. Fuzzy whole-word Levenshtein allows 0 edits below 3 query code points, 1 at 3–4, and 2 at 5+. Results sort by distance then original index. Literal highlight ranges map to original UTF-16 offsets and merge overlaps; fuzzy-only matches have no literal highlight. Empty query restores original order.
 - Deck tools open with touch/click, keyboard focus, or pointer hover; hover bridge must not intercept option clicks.
+- The [first-use tutorial](navigation-language.md#first-use-tutorial) demonstrates `mizu` through the existing example controller. Choosing its optional learning part (or Home's `i`) saves six missing words with curated beginner examples; Maybe later saves none. It preserves existing cards and any prior inline draft. Clear/export/default-deck explanations temporarily suppress hover styling and prevent destructive actions.
+- The import page retains Import my own deck even if the starter-deck catalog fails; Retry remains available for the catalog.
 
 ## Ownership
 

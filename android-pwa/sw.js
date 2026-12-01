@@ -1,4 +1,4 @@
-const CACHE_NAME = "japanese-cards-pwa-v69";
+const CACHE_NAME = "japanese-cards-pwa-v74";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -14,6 +14,7 @@ const APP_FILES = [
   "../example-suggestions.js",
   "../example-search.js",
   "../language.js",
+  "../tutorial.js",
   "../decks/manifest.json",
   "../decks/example-suggestions.json",
   "../decks/english/most-common-50.json",

@@ -14,8 +14,18 @@ Grade commit is guarded by session position, phase, direction, and existing grad
 
 Progress tracks completed/current/review positions and shown indices. Future unseen dots cannot jump ahead. Summary counts attempt grades and lists every missed attempt, including repeated misses of the same word. Learning history is local per deck/direction; see [data and storage](data-storage.md).
 
+## Guided first session
+
+The optional ten-tip learning part of the [tutorial](navigation-language.md#first-use-tutorial) starts after the fifteen-tip deck tour or directly from Home's `i`. It supplies a six-word beginner pool to `startPractice` and fixes its target at five attempts. Examples have at most three romaji words, with per-word meanings. Both directions use normal selection and learning logic. Outside the guide, session selection is unchanged.
+
+Optional `JapaneseCardsTutorial` hooks notify the guide after session start, card rendering, flip completion, and summary rendering. `beforePracticeAdvance` can hold the first post-instruction correct/incorrect result until its tooltip is dismissed. The actual grade is already committed once, and resuming only advances; it does not commit another grade. Skipping drops the held callback and normal navigation cancels timers. Later repeats of either grade type show no tooltip. The second revealed card's example uses the ordinary word-translation popup.
+
+Tutorial instruction review does not alter the current card or attempt grades. Finishing the final tutorial tip leaves the summary and its Back to main button active. The guided session's saved cards and real learning history remain available for future sessions.
+
+While a tutorial tooltip is visible, Space advances it or performs its required action, including reveal and correct grading. Its key release is consumed to prevent a second native button activation after focus moves. In free-practice intervals, ordinary practice Space behavior resumes. The example tip sits above/right of the complete card; the results tip sits above Session complete.
+
 ## Ownership and evidence
 
 `app.js`: `startPractice`, `renderPracticeCard`, `commitCurrentGrade`, `confirmCurrentCorrect`, `commitCurrentMiss`, `reviewPracticeCard`, `renderSessionProgress`, `renderPracticeSummary`, `cancelPracticeTimers`, flashcard drag handlers. `deck-core.js`: `createPracticeDeck`, `createMeaningPracticeRun`, `getSessionProgressState`, `nextReviewIndex`.
 
-`tests/deck-core.test.js` checks sampling/meaning runs/progress. `tests/practice-swipe.test.js` checks grade guards, timing, review, summary, history, cancellation, and popup interactions. `tests/all-default-decks-behavior.test.js` checks shipped cards through core behavior. Fake event/timer tests cannot fully establish real touch physics, rendered transitions, or accessibility.
+`tests/deck-core.test.js` checks sampling/meaning runs/progress. `tests/practice-swipe.test.js` checks grade guards, timing, review, summary, history, cancellation, and popup interactions. `tests/all-default-decks-behavior.test.js` checks shipped cards through core behavior. Optional `tests/tutorial-browser.test.js` exercises a real five-attempt tutorial in both directions, pointer drags/clicks, word lookup, one-time frequency hints, all-correct/all-missed results, five history commits, instruction review, and skip while advancement is held. Fake event/timer tests cannot fully establish real touch physics, rendered transitions, or accessibility.

@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname,'..');
 const shared = ['index.html','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
-  'example-search.js','example-suggestions.js','language.js'];
+  'example-search.js','example-suggestions.js','language.js','tutorial.js'];
 
 test('Android copy includes runtime examples and lookups, and removes obsolete maintenance copies',()=> {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(),'japan-cards-bundle-test-'));
