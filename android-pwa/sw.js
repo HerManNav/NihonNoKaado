@@ -1,4 +1,4 @@
-const CACHE_NAME = "japanese-cards-pwa-v74";
+const CACHE_NAME = "japanese-cards-pwa-v82";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -10,6 +10,8 @@ const APP_FILES = [
   "../app.js",
   "../export-storage.js",
   "../deck-core.js",
+  "../deck-sync-core.js",
+  "../deck-sync.js",
   "../word-form-lookup.js",
   "../example-suggestions.js",
   "../example-search.js",
@@ -39,7 +41,8 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) return;
+  if (event.request.method !== "GET" || event.request.cache === "no-store"
+    || event.request.headers.has("Authorization") || new URL(event.request.url).origin !== self.location.origin) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);

@@ -225,7 +225,8 @@
         if (wordMeanings) importedExample.wordMeanings = wordMeanings;
         return importedExample;
       });
-      return { id: makeId(index), japanese, hiragana, english: meanings[0], meanings, examples };
+      const syncId = typeof card.syncId === "string" && card.syncId.length <= 1024 ? card.syncId : "";
+      return { id: makeId(index), japanese, hiragana, english: meanings[0], meanings, examples, ...(syncId ? { syncId } : {}) };
     });
   }
 
@@ -261,6 +262,7 @@
             return exportedExample;
           }),
         };
+        if (card.syncId) exported.syncId = card.syncId;
         if (meanings.length > 1) exported.meanings = meanings;
         else exported.english = meanings[0];
         return exported;

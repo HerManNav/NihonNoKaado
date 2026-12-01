@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(DeckExportPlugin.class);
+        registerPlugin(DeckSyncBrowserPlugin.class);
         super.onCreate(savedInstanceState);
         getWindow().setBackgroundDrawable(new ColorDrawable(APP_BACKGROUND));
         if (getBridge() != null && getBridge().getWebView() != null) {

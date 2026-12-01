@@ -1,0 +1,35 @@
+name = "japancards-sync"
+main = "worker.mjs"
+compatibility_date = "2026-03-26"
+workers_dev = true
+preview_urls = false
+
+[[routes]]
+pattern = "nihonnokaado.com"
+custom_domain = true
+
+[[routes]]
+pattern = "www.nihonnokaado.com"
+custom_domain = true
+
+[assets]
+directory = "./web-dist"
+run_worker_first = ["/auth/*", "/sync", "/events", "/decks", "/deck", "/logout"]
+
+[vars]
+ALLOWED_ORIGINS = "https://localhost,https://nihonnokaado.com,https://www.nihonnokaado.com"
+GOOGLE_CLIENT_ID = "470836880402-001o317gcoga8te92g1p7vgucl5jf40f.apps.googleusercontent.com"
+GOOGLE_REDIRECT_URI = "https://japancards-sync.ge-najim.workers.dev/auth/callback"
+GOOGLE_OAUTH_TESTING = "true"
+
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "DriveSyncAccount"
+
+[[durable_objects.bindings]]
+name = "LOGINS"
+class_name = "DriveSyncLogin"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DriveSyncAccount", "DriveSyncLogin"]

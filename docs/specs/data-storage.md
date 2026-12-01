@@ -6,7 +6,7 @@ Runtime shape: `{id, japanese, hiragana, english, meanings, examples}`. `japanes
 
 `parseImportedDeck` accepts a plain card array or `{cards}` object, current `japanese-cards-deck` and legacy `japanese-cards-dictionary` format markers, and versions 1–3. It trims fields, accepts legacy `english` string/array or `meanings`, requires a Japanese word and nonblank meaning, generates missing hiragana, fills example slots, and creates runtime IDs. Unsupported explicit format/version or malformed cards fail. `prepareDefaultDeck` validates positive integer count and enough imported cards, then slices to catalog size.
 
-`serializeDeck` exports format `japanese-cards-deck`, version 3, name, timestamp, optional `deckId`, and cards. Single-meaning cards use `english`; multiple meanings use `meanings`. It preserves examples/valid annotations, omits runtime IDs and learning history. Import/export normalization discards an annotation array as a unit unless its token count, order, text, and nonempty meanings match the example. Valid source entry IDs and positive sense numbers are retained.
+`serializeDeck` exports format `japanese-cards-deck`, version 3, name, timestamp, optional `deckId`, and cards. Single-meaning cards use `english`; multiple meanings use `meanings`. It preserves examples, valid annotations, and portable card `syncId` when present. Runtime IDs and learning history stay local. Import/export normalization discards an annotation array as a unit unless its token count, order, text, and nonempty meanings match the example. Valid source entry IDs and positive sense numbers are retained.
 
 ## Local persistence
 
@@ -20,7 +20,7 @@ Runtime shape: `{id, japanese, hiragana, english, meanings, examples}`. `japanes
 | `japanese-cards.current-language` | Selected UI language, also mirrored in session storage |
 | `japanese-cards.tutorial-seen.v1` | Suppresses automatic tutorial after its first start |
 
-Default identity is `default:<deck file path>`; English/Spanish decks therefore differ. Custom IDs use a random identifier. Import prefers valid explicit `deckId`, then known SHA-256 canonical-content fingerprint, then a new ID. Fingerprints omit runtime IDs and annotations but include ordered words/readings/meanings/example text. Pending fingerprint registration is awaited for exact reimports; older async work cannot overwrite newer registrations for the same content.
+Default identity is `default:<deck file path>`; English/Spanish decks therefore differ. Custom IDs use a random identifier. Import prefers valid explicit `deckId`, then known SHA-256 canonical-content fingerprint, then a new ID. When Drive sync is configured, new legacy imports without an ID use their canonical fingerprint as a shared ID where available. Fingerprints omit runtime IDs and annotations but include ordered words/readings/meanings/example text. Pending fingerprint registration is awaited for exact reimports; older async work cannot overwrite newer registrations for the same content. See [Drive sync](deck-sync.md) for the replication journal and identity recovery.
 
 Learning uses `japanese` or `english` direction buckets and trimmed lowercase headwords, not runtime card UUIDs. Weight is `1 + min(4, max(0, incorrect - correct))`. Counts are validated, bounded at 1,000,000,000, and stored in prototype-safe maps. Renaming a word merges both direction histories into the new key. Old unsplit history is ignored. Clear removes current cards and selects a new custom ID; it does not erase all historical learning/fingerprint records.
 

@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname,'..');
 const shared = ['index.html','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
-  'example-search.js','example-suggestions.js','language.js','tutorial.js'];
+  'deck-sync-core.js','deck-sync.js','example-search.js','example-suggestions.js','language.js','tutorial.js'];
 
 test('Android copy includes runtime examples and lookups, and removes obsolete maintenance copies',()=> {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(),'japan-cards-bundle-test-'));
@@ -32,6 +32,17 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     for (const file of shared) assert.deepEqual(fs.readFileSync(path.join(directory,'android-app/www',file)),fs.readFileSync(path.join(root,file)));
     for (const file of Object.keys(fixtures)) assert.deepEqual(fs.readFileSync(path.join(directory,'android-app/www/decks',file)),fs.readFileSync(path.join(directory,'decks',file)));
     for (const file of ['source-data','unused.json','example-suggestions/part-999.json']) assert.equal(fs.existsSync(path.join(directory,'android-app/www/decks',file)),false,file);
+    const pwa = ['index.html','manifest.webmanifest','sw.js','icon-192.png','icon-512.png'];
+    for (const file of pwa) write(`android-pwa/${file}`,fs.readFileSync(path.join(root,'android-pwa',file)));
+    const publicPages = ['about.html','privacy.html','site-info.css'];
+    for (const file of publicPages) write(file,fs.readFileSync(path.join(root,file)));
+    write('sync-server/web-dist/retired.js','stale web asset');
+    execFileSync(process.execPath,[path.join(directory,'android-app/scripts/copy-web.mjs'),'--browser'],{encoding:'utf8'});
+    const browserBundle = path.join(directory,'sync-server/web-dist');
+    for (const file of shared) assert.deepEqual(fs.readFileSync(path.join(browserBundle,file)),fs.readFileSync(path.join(root,file)));
+    for (const file of pwa) assert.deepEqual(fs.readFileSync(path.join(browserBundle,'android-pwa',file)),fs.readFileSync(path.join(root,'android-pwa',file)));
+    for (const file of publicPages) assert.deepEqual(fs.readFileSync(path.join(browserBundle,file)),fs.readFileSync(path.join(root,file)));
+    assert.equal(fs.existsSync(path.join(browserBundle,'retired.js')),false);
   } finally {
     fs.rmSync(directory,{recursive:true,force:true});
   }
@@ -42,10 +53,12 @@ test('browser script order exposes form parsing, corrections and example navigat
   const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
   const order = [...html.matchAll(/<script\b[^>]*src="([^"]+)"[^>]*>/g)].map(match=>match[1]);
   const context = vm.createContext({});
-  for (const file of order.filter(file=>['deck-core.js','word-form-lookup.js','example-search.js','example-suggestions.js'].includes(file))) {
+  for (const file of order.filter(file=>['deck-core.js','deck-sync-core.js','deck-sync.js','word-form-lookup.js','example-search.js','example-suggestions.js'].includes(file))) {
     vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
   }
   assert.equal(context.JapaneseExampleSearch.parseContinuousForm('matte ite').teForm,'matte');
+  assert.equal(typeof context.JapaneseCardsDeckSyncCore.merge, 'function');
+  assert.equal(typeof context.JapaneseCardsDeckSync.create, 'function');
   const row = {japanese:'matsu',hiragana:'まつ',meaning:'to wait',language:'en',example:{romaji:'chotto matte.',hiragana:'ちょっとまって。',english:'Wait a moment.'}};
   const service = context.JapaneseExampleSuggestions.createService({loadCorpus:()=>({format:1,records:[row]}),
     loadLookup:()=>null,findWordMeanings:()=>[],normalizeWordMeanings:()=>null});

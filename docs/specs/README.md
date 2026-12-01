@@ -9,6 +9,7 @@ Read this index and one matching spec; follow another link only when the task cr
 | Startup, language, first-use tutorial, settings/about, screens, system Back | [Navigation and language](navigation-language.md) |
 | Inline entry, card form, editing, duplicate overwrite, deck filtering | [Deck editing](deck-editing.md) |
 | JSON compatibility, persistence, identity, learning history, export | [Data and storage](data-storage.md) |
+| Google sign-in, deck replication, offline merge, and deployment | [Google Drive deck sync](deck-sync.md) |
 | Sessions, grading, gestures, progress/review, summary | [Practice](practice.md) |
 | Example fields, matching, previous/next, typo corrections, caches | [Example search](example-search.md) |
 | Word popup, contextual annotations, inflections, romaji conversion | [Word lookup](word-lookup.md) |

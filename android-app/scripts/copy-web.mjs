@@ -1,13 +1,26 @@
-import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, realpath, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const projectDirectory = path.resolve(scriptDirectory, "..");
 const sourceDirectory = path.resolve(projectDirectory, "..");
-const webDirectory = path.join(projectDirectory, "www");
-const sharedFiles = ["index.html", "styles.css", "app.js", "export-storage.js", "deck-core.js", "word-form-lookup.js", "example-search.js", "example-suggestions.js", "language.js", "tutorial.js"];
+const browserBundle = process.argv.includes("--browser");
+const webDirectory = browserBundle ? path.join(sourceDirectory, "sync-server", "web-dist") : path.join(projectDirectory, "www");
+const sharedFiles = ["index.html", "styles.css", "app.js", "export-storage.js", "deck-core.js", "deck-sync-core.js", "deck-sync.js", "word-form-lookup.js", "example-search.js", "example-suggestions.js", "language.js", "tutorial.js"];
 
+if (browserBundle) {
+  const expectedParent = path.join(await realpath(sourceDirectory), "sync-server");
+  const destination = await realpath(webDirectory).catch(error => {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  });
+  if (await realpath(path.dirname(webDirectory)) !== expectedParent
+    || (destination && destination !== path.join(expectedParent, "web-dist"))) {
+    throw new Error("Unexpected browser bundle directory.");
+  }
+  await rm(webDirectory, { recursive: true, force: true });
+}
 await mkdir(webDirectory, { recursive: true });
 await Promise.all(sharedFiles.map((file) => copyFile(
   path.join(sourceDirectory, file),
@@ -21,7 +34,9 @@ const runtimeDecks = ["manifest.json", "example-suggestions.json", ...(examples.
   ...(await readdir(deckDirectory)).filter((file) => /^romaji-english-.*\.json(?:\.gz)?$/.test(file))];
 const bundledDecks = path.join(webDirectory, "decks");
 // Clear the generated copy so older builds cannot leave source archives behind.
-if (path.resolve(bundledDecks) !== path.resolve(projectDirectory, "www", "decks")) throw new Error("Unexpected generated deck directory.");
+if (!browserBundle && path.resolve(bundledDecks) !== path.resolve(projectDirectory, "www", "decks")) {
+  throw new Error("Unexpected generated deck directory.");
+}
 await rm(bundledDecks, { recursive: true, force: true });
 await mkdir(bundledDecks, { recursive: true });
 await Promise.all(runtimeDecks.map(async (file) => {
@@ -31,4 +46,14 @@ await Promise.all(runtimeDecks.map(async (file) => {
   await copyFile(from, to);
 }));
 
-console.log(`Copied ${sharedFiles.length} shared web app files and default decks into android-app/www.`);
+if (browserBundle) {
+  await Promise.all(["about.html", "privacy.html", "site-info.css"].map(file => (
+    copyFile(path.join(sourceDirectory, file), path.join(webDirectory, file))
+  )));
+  const pwaDirectory = path.join(webDirectory, "android-pwa");
+  const pwaFiles = ["index.html", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png"];
+  await mkdir(pwaDirectory);
+  await Promise.all(pwaFiles.map(file => copyFile(path.join(sourceDirectory, "android-pwa", file), path.join(pwaDirectory, file))));
+}
+
+console.log(`Copied ${sharedFiles.length} shared web app files and default decks into ${path.relative(sourceDirectory, webDirectory)}.`);

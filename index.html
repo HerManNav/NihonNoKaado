@@ -6,7 +6,11 @@
     <meta name="theme-color" content="#f7f6f2" />
     <title>Japanese Cards</title>
     <link rel="stylesheet" href="styles.css" />
+    <meta name="japancards-sync-endpoint" content="https://japancards-sync.ge-najim.workers.dev"
+      data-production-endpoint="https://sync.nihonnokaado.com" />
     <script src="deck-core.js" defer></script>
+    <script src="deck-sync-core.js" defer></script>
+    <script src="deck-sync.js" defer></script>
     <script src="word-form-lookup.js" defer></script>
     <script src="example-search.js" defer></script>
     <script src="example-suggestions.js" defer></script>
@@ -173,6 +177,11 @@
           <p class="default-decks-description">Choose a starter deck. Loading one will replace the current one.</p>
           <p id="default-decks-status" class="subtle-text default-decks-status" role="status" aria-live="polite"></p>
           <div id="default-deck-list" class="default-deck-list"></div>
+          <section id="drive-decks" class="drive-decks" aria-labelledby="drive-decks-title" hidden>
+            <h2 id="drive-decks-title">Google Drive decks</h2>
+            <p id="drive-decks-status" class="subtle-text" role="status"></p>
+            <div id="drive-deck-options" class="default-deck-list"></div>
+          </section>
         </div>
       </section>
 
@@ -234,6 +243,18 @@
           <h1 id="settings-title">Settings</h1>
           <div class="settings-options">
             <button id="language-back-button" class="settings-option" type="button"><span>Language</span><span aria-hidden="true">›</span></button>
+            <section class="settings-sync" aria-labelledby="deck-sync-title">
+              <h2 id="deck-sync-title">Google Drive sync</h2>
+              <label class="settings-sync-toggle">
+                <span>Sync decks</span>
+                <input id="deck-sync-toggle" type="checkbox" role="switch" aria-describedby="deck-sync-status" disabled />
+                <span class="settings-sync-switch" aria-hidden="true"></span>
+              </label>
+              <button id="deck-sync-logout" class="text-button" type="button" disabled>Log out</button>
+              <p id="deck-sync-status" class="subtle-text" role="status">Deck sync is unavailable.</p>
+              <p id="deck-sync-sign-in-testing" class="subtle-text" hidden>Google may show a verification warning during testing. Use an approved test account.</p>
+              <a id="deck-sync-sign-in" target="_blank" rel="noopener noreferrer" hidden>Continue with Google</a>
+            </section>
             <button id="reset-setup-button" class="settings-option" type="button"><span>Reset setup</span><span aria-hidden="true">›</span></button>
             <button id="tutorial-button" class="settings-option" type="button"><span>Tutorial</span><span aria-hidden="true">›</span></button>
             <button id="about-button" class="settings-option" type="button"><span>About</span><span aria-hidden="true">›</span></button>

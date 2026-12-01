@@ -11,6 +11,7 @@ android-app/android/local.properties
 android-app/android/**/build/
 *.jks
 *.keystore
+/.wrangler/
 
 # Local Serena/Codex machine paths and generated symbol state.
 /.codex/config.toml

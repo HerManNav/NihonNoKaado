@@ -89,6 +89,7 @@ function makeHarness() {
     attemptGrades: [null, null, null],
     sessionDeckId: "deck:test",
     activeDeckId: "deck:test",
+    deckSync: null,
     deckIdentity: { version: 1, activeDeckId: "deck:test", fingerprints: Object.create(null) },
     fingerprintDeck: async () => "a".repeat(64),
     makeDeckId: (prefix) => `${prefix}:generated`,
@@ -377,6 +378,8 @@ test("deck identities reuse exact-content aliases, explicit IDs, and language-sp
   assert.equal(await resolveDeckId([], "portable:exported"), "portable:exported");
   context.fingerprintDeck = async () => "b".repeat(64);
   assert.equal(await resolveDeckId([], null), "custom:generated");
+  context.deckSync = {};
+  assert.equal(await resolveDeckId([], null), `legacy:${"b".repeat(64)}`);
   assert.equal(vm.runInContext("defaultDeckIdentityId('english/most-common-50.json')", context), "default:english/most-common-50.json");
   assert.equal(vm.runInContext("defaultDeckIdentityId('spanish/most-common-50-es.json')", context), "default:spanish/most-common-50-es.json");
   vm.runInContext("activeDeckId = 'legacy:stable'; persistActiveDeckIdentity(activeDeckId)", context);

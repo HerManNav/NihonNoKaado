@@ -2,6 +2,7 @@ const STORAGE_KEY = "japanese-cards.deck.v1";
 const LEGACY_STORAGE_KEY = "japanese-cards.dictionary.v1";
 const CONTEXT_ANNOTATION_MIGRATION_KEY = "japanese-cards.context-annotation-migration.v1";
 const DECK_IDENTITY_KEY = "japanese-cards.deck-identity.v1";
+const DECK_WRITE_KEY = "japanese-cards.deck-write.v1";
 const LEARNING_KEY = "japanese-cards.learning.v2";
 const { parseImportedDeck, prepareDefaultDeck, serializeDeck, normalizeWordMeanings, romajiToHiragana, searchDeckCards, shouldSkipHiraganaOnTab, shouldAutoConvertHiragana, createPracticeDeck, createMeaningPracticeRun, getSessionProgressState, nextReviewIndex, removeCardAt, updateCardAt } = window.JapaneseCardsCore;
 const { findWordMeanings } = window.JapaneseWordFormLookup;
@@ -169,11 +170,16 @@ let fingerprintRegistrationSequence = 0;
 const fingerprintRegistrationByContent = Object.create(null);
 const pendingFingerprintRegistrations = new Map();
 let resetInProgress = false;
+let deckSync = null;
+let observedDeckStorage = null;
+let driveDeckListRequest = 0;
+let driveDeckLoadInProgress = false;
 
 let cards = loadCards();
 let deckIdentity = loadDeckIdentity();
-let activeDeckId = deckIdentity.activeDeckId || makeDeckId("custom");
-persistActiveDeckIdentity(activeDeckId);
+const interruptedDeckId = recoverDeckWrite();
+let activeDeckId = interruptedDeckId || deckIdentity.activeDeckId || makeDeckId("custom");
+if (persistActiveDeckIdentity(activeDeckId) && interruptedDeckId) clearDeckWrite();
 if (cards.length) void registerDeckFingerprint(cards, activeDeckId);
 let practiceDeck = [];
 let englishPracticeRun = null;
@@ -604,13 +610,58 @@ function loadCards() {
   }
 }
 
-function saveCards(nextCards, deckId = activeDeckId) {
-  if (resetInProgress) return false;
+function deckWriteSignature(serialized) {
+  let hash = 2166136261;
+  for (let index = 0; index < serialized.length; index++) hash = Math.imul(hash ^ serialized.charCodeAt(index), 16777619);
+  return `${serialized.length}:${hash >>> 0}`;
+}
+
+function recoverDeckWrite() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCards));
+    const pending = JSON.parse(localStorage.getItem(DECK_WRITE_KEY) || "null");
+    const stored = pending && (localStorage.getItem(STORAGE_KEY) || "[]");
+    if (pending && isValidDeckId(pending.deckId) && pending.signature === deckWriteSignature(stored)) return pending.deckId;
+  } catch { /* use the saved identity */ }
+  return null;
+}
+
+function clearDeckWrite() {
+  try { localStorage.removeItem(DECK_WRITE_KEY); } catch { /* startup can still recover it */ }
+}
+
+function writeCurrentDeck(nextCards, deckId, { clear = false } = {}) {
+  const serialized = JSON.stringify(nextCards);
+  const previous = deckSync ? localStorage.getItem(DECK_WRITE_KEY) : null;
+  const marked = deckSync && (previous || deckId !== activeDeckId);
+  if (marked) localStorage.setItem(DECK_WRITE_KEY, JSON.stringify({ deckId, signature: deckWriteSignature(serialized) }));
+  try {
+    if (clear) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, serialized);
+    observedDeckStorage = clear ? null : serialized;
+  } catch (error) {
+    if (marked) {
+      try {
+        if (previous) localStorage.setItem(DECK_WRITE_KEY, previous);
+        else clearDeckWrite();
+      } catch { /* keep the original storage error */ }
+    }
+    throw error;
+  }
+  if (persistActiveDeckIdentity(deckId) && marked) clearDeckWrite();
+}
+
+function saveCards(nextCards, deckId = activeDeckId, { loaded = false, name } = {}) {
+  if (resetInProgress) return false;
+  const before = !loaded && deckId === activeDeckId ? cards : undefined;
+  if (deckSync) {
+    const identified = window.JapaneseCardsDeckSyncCore.identifyCards(before || [], nextCards);
+    for (let index = 0; index < identified.length; index++) nextCards[index] = identified[index];
+  }
+  try {
+    writeCurrentDeck(nextCards, deckId);
     storageWarning = "";
-    persistActiveDeckIdentity(deckId);
     void registerDeckFingerprint(nextCards, deckId);
+    deckSync?.record({ deckId, cards: nextCards, name }, { before, loaded });
     return true;
   } catch {
     storageWarning = "Browser storage is unavailable. Export a backup before closing this page.";
@@ -651,7 +702,8 @@ function loadDeckIdentity() {
 function persistActiveDeckIdentity(deckId) {
   if (isValidDeckId(deckId)) activeDeckId = deckId;
   deckIdentity.activeDeckId = activeDeckId;
-  try { localStorage.setItem(DECK_IDENTITY_KEY, JSON.stringify(deckIdentity)); } catch { /* identity is an optional local enhancement */ }
+  try { localStorage.setItem(DECK_IDENTITY_KEY, JSON.stringify(deckIdentity)); return true; }
+  catch { return false; }
 }
 
 function canonicalDeckContent(deckCards) {
@@ -699,7 +751,114 @@ async function resolveDeckId(deckCards, preferredId = null) {
     await pendingFingerprintRegistrations.get(canonicalContent).completion;
   }
   const digest = await fingerprintDeck(deckCards);
-  return (digest && deckIdentity.fingerprints[digest]) || makeDeckId("custom");
+  return (digest && (deckIdentity.fingerprints[digest] || (deckSync && `legacy:${digest}`))) || makeDeckId("custom");
+}
+
+function activeSyncDeck() {
+  let storageCurrent = true;
+  try { storageCurrent = localStorage.getItem(STORAGE_KEY) === observedDeckStorage; } catch { /* use the open deck */ }
+  return { deckId: activeDeckId, cards, storageCurrent, available: Boolean(cards.length || observedDeckStorage !== null) };
+}
+
+function canApplySyncedDeck() {
+  if (resetInProgress || !screens.add.hidden || !screens.practice.hidden || window.JapaneseCardsTutorial?.active
+    || !activeSyncDeck().storageCurrent) return false;
+  const entry = screens.deck.hidden ? null : wordList.querySelector(".deck-entry-row");
+  return !entry || (entry.dataset.saving !== "true" && ![...entry.querySelectorAll("input")].some(input => input.value));
+}
+
+function applySyncedDeck(deckId, nextCards) {
+  if (deckId !== activeDeckId || !canApplySyncedDeck()) return false;
+  try { writeCurrentDeck(nextCards, deckId); }
+  catch { return false; }
+  const headwords = new Map(cards.map(card => [card.syncId, card.japanese]));
+  for (const card of nextCards) {
+    const previous = headwords.get(card.syncId);
+    if (previous !== undefined && previous !== card.japanese) migrateLearningKey(previous, card.japanese);
+  }
+  cards = nextCards;
+  storageWarning = "";
+  void registerDeckFingerprint(cards, deckId);
+  if (!screens.deck.hidden) {
+    const scrollTop = wordList.scrollTop;
+    const search = wordList.querySelector(".deck-entry-japanese");
+    const restoreFocus = document.activeElement === search;
+    renderDeckList();
+    wordList.scrollTop = scrollTop;
+    if (restoreFocus) wordList.querySelector(".deck-entry-japanese")?.focus({ preventScroll: true });
+  }
+  updateDeckCount();
+  return true;
+}
+
+function initializeDeckSync() {
+  const toggle = document.querySelector("#deck-sync-toggle");
+  const logout = document.querySelector("#deck-sync-logout");
+  const status = document.querySelector("#deck-sync-status");
+  const signIn = document.querySelector("#deck-sync-sign-in");
+  const signInTesting = document.querySelector("#deck-sync-sign-in-testing");
+  if (!toggle || !window.JapaneseCardsDeckSync) return;
+  const syncConfig = document.querySelector('meta[name="japancards-sync-endpoint"]');
+  const productionEndpoint = syncConfig?.dataset?.productionEndpoint;
+  const production = !window.JapaneseCardsSyncEndpoint && Boolean(productionEndpoint)
+    && (window.location.origin === "https://nihonnokaado.com" || window.Capacitor?.isNativePlatform?.());
+  const endpoint = window.JapaneseCardsSyncEndpoint ?? (production ? productionEndpoint : syncConfig?.content);
+  deckSync = window.JapaneseCardsDeckSync.create({
+    endpoint,
+    storageNamespace: production ? "production" : "",
+    core: window.JapaneseCardsDeckSyncCore,
+    active: activeSyncDeck,
+    canApply: canApplySyncedDeck,
+    apply: applySyncedDeck,
+    changed: () => { if (!screens.defaults.hidden) void refreshDriveDecks(); },
+    status: (state) => {
+      toggle.checked = state.enabled;
+      logout.disabled = !state.loggedIn;
+      signIn.hidden = !state.signInUrl;
+      signInTesting.hidden = !state.signInUrl || !state.signInTesting;
+      if (state.signInUrl) signIn.href = state.signInUrl;
+      else signIn.removeAttribute("href");
+      const message = state.message;
+      status.hidden = !message;
+      if (status.dataset.message !== message) {
+        status.dataset.message = message;
+        status.textContent = message;
+      }
+    },
+  });
+  if (!deckSync) return;
+  try { observedDeckStorage = localStorage.getItem(STORAGE_KEY); } catch { /* leave sync storage status to the client */ }
+  cards = window.JapaneseCardsDeckSyncCore.identifyCards([], cards);
+  toggle.disabled = false;
+  toggle.onchange = () => { void deckSync.setEnabled(toggle.checked); };
+  logout.onclick = () => deckSync.logout();
+  signIn.onclick = event => {
+    const browser = window.Capacitor?.Plugins?.DeckSyncBrowser;
+    if (browser) event.preventDefault();
+    void deckSync.continueSignIn(browser);
+  };
+  deckSync.start();
+}
+
+async function prepareSyncDeckSwitch() {
+  try { await deckSync.beforeSwitch(); return true; }
+  catch {
+    if (!deckSync.hasSession()) return true;
+    window.alert("Your current deck could not be prepared for sync. Try again before switching decks.");
+    return false;
+  }
+}
+
+async function prepareSyncDeckLoad(deckId, importedCards, name, remote) {
+  if (!await prepareSyncDeckSwitch()) return null;
+  try {
+    const identified = window.JapaneseCardsDeckSyncCore.identifyCards([], importedCards);
+    return await deckSync.stageLoad({ deckId, cards: identified, name }, remote);
+  } catch {
+    if (!deckSync.hasSession()) return importedCards;
+    window.alert("Your current deck could not be prepared for sync. Try again before switching decks.");
+    return null;
+  }
 }
 
 function loadLearningStore() {
@@ -856,6 +1015,7 @@ function showScreen(name, onShown = () => {}) {
     if (name === "home") updateDeckCount();
     if (name === "add") renderAddDeckMatches();
     onShown();
+    deckSync?.pausedViewEnded();
   };
   if (currentScreen === nextScreen) { update(); return; }
   if (typeof document.startViewTransition === "function" && !window.JapaneseCardsTutorial?.active) document.startViewTransition(update);
@@ -1179,9 +1339,11 @@ async function resetUserSetup() {
       await Promise.all(names.filter(name => /^japanese-cards(?:[.-]|$)/.test(name)).map(name => window.caches.delete(name)));
     }
     if (window.indexedDB) {
+      await deckSync?.stop();
       const databases = window.indexedDB.databases ? await window.indexedDB.databases() : [];
       const names = new Set(["japanese-cards-settings", ...databases.map(database => database.name)
         .filter(name => /^japanese-cards(?:[.-]|$)/.test(name))]);
+      if (deckSync) names.add("japanese-cards.deck-sync");
       await Promise.all([...names].map(name => new Promise((resolve, reject) => {
         const request = window.indexedDB.deleteDatabase(name);
         request.onsuccess = resolve;
@@ -1189,6 +1351,7 @@ async function resetUserSetup() {
         request.onblocked = () => reject(new Error("App database is in use."));
       })));
     }
+    await deckSync?.revokeForReset();
     // Keep the deck key untouched. Clear preferences last, immediately before reload, so older async work cannot restore them.
     for (const storage of [localStorage, sessionStorage]) {
       const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
@@ -1199,6 +1362,7 @@ async function resetUserSetup() {
     resetInProgress = false;
     button.disabled = false;
     app.inert = previousInert;
+    if (deckSync) initializeDeckSync();
     window.alert("Reset could not finish. Your current deck was kept. Please try again.");
   }
 }
@@ -1263,7 +1427,8 @@ async function saveDeckExport(event) {
 }
 
 function createDeckJson(deckName) {
-  return serializeDeck(cards, deckName, new Date().toISOString(), activeDeckId);
+  const portableCards = window.JapaneseCardsDeckSyncCore?.identifyCards([], cards) || cards;
+  return serializeDeck(portableCards, deckName, new Date().toISOString(), activeDeckId);
 }
 
 function getSafeDeckFilename(deckName) {
@@ -1275,10 +1440,15 @@ async function importDeck(file) {
   if (!file) { returnFromDeckFeature(); return; }
   try {
     const importedData = JSON.parse(await file.text());
-    const importedCards = parseImportedDeck(importedData);
+    let importedCards = parseImportedDeck(importedData);
     if (cards.length > 0 && !window.confirm(`Replace your current deck of ${cards.length} cards with ${importedCards.length} imported cards?`)) return;
     const importedDeckId = await resolveDeckId(importedCards, !Array.isArray(importedData) ? importedData.deckId : null);
-    if (!saveCards(importedCards, importedDeckId)) {
+    const name = typeof importedData?.name === "string" ? importedData.name : file.name?.replace(/\.json$/i, "");
+    if (deckSync) {
+      importedCards = await prepareSyncDeckLoad(importedDeckId, importedCards, name);
+      if (!importedCards) return;
+    }
+    if (!saveCards(importedCards, importedDeckId, { loaded: true, name })) {
       window.alert("The deck could not be saved in this browser. Export a backup before closing this page.");
       return;
     }
@@ -2039,6 +2209,7 @@ async function openDefaultDecks() {
   if (!screens.deck.hidden) deckFeatureReturnScreen = "deck";
   closeDeckMenu();
   showScreen("defaults");
+  void refreshDriveDecks();
   defaultDeckList.replaceChildren();
   defaultDecksCount.textContent = "";
   defaultDecksStatus.textContent = "Loading available decks…";
@@ -2074,6 +2245,56 @@ async function openDefaultDecks() {
     importButton.addEventListener("click", () => importFile.click());
     defaultDeckList.append(importButton);
   }
+}
+
+async function refreshDriveDecks() {
+  if (!deckSync) return;
+  const request = ++driveDeckListRequest;
+  const section = document.querySelector("#drive-decks");
+  const list = document.querySelector("#drive-deck-options");
+  const status = document.querySelector("#drive-decks-status");
+  section.hidden = !deckSync.needsDeckList();
+  if (section.hidden) { list.replaceChildren(); return; }
+  status.textContent = "Loading Google Drive decks…";
+  try {
+    const result = await deckSync.listDecks();
+    if (request !== driveDeckListRequest || !result) return;
+    const options = result.decks.filter(deck => isValidDeckId(deck.deckId)).map(deck => {
+      const option = document.createElement("button");
+      option.className = "default-deck-option";
+      option.type = "button";
+      option.dataset.deckId = deck.deckId;
+      option.textContent = deck.name || deck.deckId;
+      option.addEventListener("click", () => { void loadDriveDeck(deck.deckId); });
+      return option;
+    });
+    list.replaceChildren(...options);
+    status.textContent = options.length ? "" : "No decks in Google Drive yet.";
+  } catch {
+    if (request === driveDeckListRequest) status.textContent = "Google Drive decks could not be loaded.";
+  }
+}
+
+async function loadDriveDeck(deckId) {
+  if (driveDeckLoadInProgress) return;
+  driveDeckLoadInProgress = true;
+  const status = document.querySelector("#drive-decks-status");
+  try {
+    const result = await deckSync.getDeck(deckId);
+    if (screens.defaults.hidden || !result) return;
+    const core = window.JapaneseCardsDeckSyncCore;
+    if (!core.validate(result.deck) || result.deck.deckId !== deckId) throw new Error("Invalid Drive deck");
+    let importedCards = core.materialize(result.deck);
+    if (deckId !== activeDeckId && cards.length > 0 && !window.confirm(`Replace your current deck of ${cards.length} cards with ${importedCards.length} imported cards?`)) return;
+    importedCards = await prepareSyncDeckLoad(deckId, importedCards, result.name, result.deck);
+    if (!importedCards || screens.defaults.hidden || resetInProgress) return;
+    if (!saveCards(importedCards, deckId, { loaded: true, name: result.name })) throw new Error("Drive deck storage failed");
+    cards = importedCards;
+    renderDeckList();
+    returnFromDeckFeature();
+  } catch {
+    status.textContent = "The selected Google Drive deck could not be loaded.";
+  } finally { driveDeckLoadInProgress = false; }
 }
 
 function renderDefaultDecks(decks) {
@@ -2134,9 +2355,13 @@ async function loadDefaultDeck() {
     const response = await fetch(`decks/${deck.file.split("/").map(encodeURIComponent).join("/")}`);
     if (!response.ok) throw new Error(`Deck request failed (${response.status}).`);
     const source = await response.json();
-    const importedCards = prepareDefaultDeck(source, deck.count);
+    let importedCards = prepareDefaultDeck(source, deck.count);
     const defaultDeckId = defaultDeckIdentityId(deck.file);
-    if (!saveCards(importedCards, defaultDeckId)) throw new Error("The new deck could not be saved in this browser.");
+    if (deckSync) {
+      importedCards = await prepareSyncDeckLoad(defaultDeckId, importedCards, deck.name);
+      if (!importedCards) throw new Error("The new deck could not be saved in this browser.");
+    }
+    if (!saveCards(importedCards, defaultDeckId, { loaded: true, name: deck.name })) throw new Error("The new deck could not be saved in this browser.");
     cards = importedCards;
     renderDeckList();
     pendingDefaultDeck = null;
@@ -2233,16 +2458,16 @@ function confirmClearDeck() {
   showScreen("clear");
 }
 
-function clearDeck() {
+async function clearDeck() {
+  if (deckSync && !await prepareSyncDeckSwitch()) return;
+  const id = makeDeckId("custom");
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    writeCurrentDeck([], id, { clear: true });
   } catch {
     window.alert("The saved deck could not be deleted from this browser.");
     return;
   }
   cards = [];
-  activeDeckId = makeDeckId("custom");
-  persistActiveDeckIdentity(activeDeckId);
   storageWarning = "";
   renderDeckList();
   returnFromDeckFeature();
@@ -2581,4 +2806,5 @@ document.querySelector("#add-back-button").addEventListener("click", cancelCardF
 cancelEditButton.addEventListener("click", cancelCardForm);
 
 updateDeckCount();
+initializeDeckSync();
 void restoreContextMeaningsForSavedCards();

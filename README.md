@@ -9,6 +9,7 @@ For feature behavior, source ownership, test coverage, and maintenance workflows
 - `decks/` contains the default decks, catalog, and romaji lookup data.
 - `android-app/` contains the Capacitor Android project.
 - `android-pwa/` contains the installable web app wrapper.
+- `sync-server/` contains the optional [Google Drive sync Worker and deployment steps](sync-server/README.md).
 
 ## Run locally
 

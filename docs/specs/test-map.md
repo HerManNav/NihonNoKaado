@@ -11,6 +11,7 @@ Optional browser proof: `node --test tests/tutorial-browser.test.js` runs when P
 | Subsystem | Test files | Evidence |
 | --- | --- | --- |
 | Core cards, conversion, search, sampling/progress | `deck-core.test.js` | Compatibility, pure helpers, exact ranges, meaning cycles |
+| Google Drive sync | `deck-sync-core.test.js`, `deck-sync-two-instances.test.js`, [Worker tests](../../sync-server/worker.test.mjs) | Merge convergence, account boundaries, two-origin web and touch PWA propagation, practice deferral |
 | Deck UI and search | `deck-inline-entry.test.js`, `deck-search.test.js`, `deck-menu-hover.test.js` | Input/keyboard wiring, source indices, hover hit areas |
 | Form reset/edit return | `card-form-reset.test.js`, `edit-return-position.test.js` | Dependent fields, edit/cancel state and scroll |
 | Practice and history | `practice-swipe.test.js` | Gestures/timing, grades/review, identity/fingerprint races, summary |

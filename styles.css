@@ -372,6 +372,26 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .settings-options { display: grid; gap: 12px; margin-top: 28px; }
 .settings-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 20px; border: 1px solid #dedfd5; border-radius: 12px; background: #fff; color: #353b30; text-align: left; font-weight: 650; }
 .settings-option:hover { background: #f0f2eb; }
+.settings-sync { display: grid; gap: 12px; padding: 18px 20px; border: 1px solid #dedfd5; border-radius: 12px; background: #fff; }
+.settings-sync h2, .settings-sync p { margin: 0; }
+.settings-sync h2, .drive-decks h2 { font-size: 1rem; }
+.settings-sync-toggle { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; cursor: pointer; }
+.settings-sync-toggle input {
+  position: absolute; inset-inline-end: 0; inset-block-start: 50%; transform: translateY(-50%);
+  width: 46px; height: 44px; margin: 0; opacity: 0; cursor: inherit;
+}
+.settings-sync-switch {
+  display: flex; align-items: center; flex: 0 0 46px; height: 26px; padding: 3px;
+  border: 1px solid #677260; border-radius: 99px; background: #e6e9e3; pointer-events: none;
+}
+.settings-sync-switch::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: #677260; }
+.settings-sync-toggle input:checked + .settings-sync-switch { background: #4a6043; }
+.settings-sync-toggle input:checked + .settings-sync-switch::before { margin-inline-start: auto; background: #fff; }
+.settings-sync-toggle input:focus-visible + .settings-sync-switch { outline: 2px solid #4a6043; outline-offset: 3px; }
+.settings-sync-toggle:has(input:disabled), #deck-sync-logout:disabled { cursor: default; }
+.settings-sync-toggle input:disabled + .settings-sync-switch { opacity: .5; }
+.settings-sync button, .settings-sync a { justify-self: start; }
+.drive-decks { margin-top: 24px; }
 .export-confirmation { text-align: left; }
 .export-confirmation h1 { text-align: center; margin-bottom: 28px; }
 .export-confirmation input { width: 100%; min-height: 48px; padding: 12px; border: 1px solid #cdd0c2; border-radius: 10px; font: inherit; }

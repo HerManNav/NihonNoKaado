@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light;
+  font: 1rem/1.65 system-ui, sans-serif;
+  background: #f7f6f2;
+  color: #24211d;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  box-sizing: border-box;
+  width: min(100%, 44rem);
+  margin-inline: auto;
+  padding: clamp(1.25rem, 6vw, 4rem);
+}
+
+h1,
+h2 {
+  line-height: 1.2;
+}
+
+h2 {
+  margin-top: 1.8rem;
+}
+
+a {
+  color: #804031;
+  text-underline-offset: 0.2em;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
