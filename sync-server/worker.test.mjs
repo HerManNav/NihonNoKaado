@@ -61,9 +61,11 @@ function harness() {
     }
     if (request.method === "GET") {
       const q = url.searchParams.get("q");
+      assert.match(url.searchParams.get("fields"), /\bmodifiedTime\b/);
       const [, parent] = /'([^']+)' in parents/.exec(q);
       const properties = [...q.matchAll(/key='([^']+)' and value='([^']+)'/g)];
       const matches = [...files.values()].filter((file) => file.sub === sub
+        && !file.metadata.trashed
         && file.metadata.parents.includes(parent)
         && properties.every(([, key, value]) => file.metadata.appProperties[key] === value));
       return Response.json({ files: matches.map((file) => file.metadata) });
@@ -75,6 +77,7 @@ function harness() {
       const boundary = request.headers.get("Content-Type").split("boundary=")[1];
       const chunks = (await request.text()).split(`--${boundary}`);
       [metadata, deck] = [chunks[1], chunks[2]].map((chunk) => JSON.parse(chunk.slice(chunk.indexOf("\r\n\r\n") + 4)));
+      metadata.modifiedTime = new Date(Date.UTC(2026, 10, 25, 14, uploads)).toISOString();
     } else {
       metadata = await request.json();
     }
@@ -84,7 +87,7 @@ function harness() {
     } else {
       const existing = files.get(id);
       metadata = { ...existing.metadata, ...metadata };
-      files.set(id, { metadata, sub, deck });
+      files.set(id, { metadata, sub, deck: deck ?? existing.deck });
     }
     if (upload && faults.dropUploadResponse) {
       faults.dropUploadResponse = false;
@@ -199,13 +202,41 @@ test("Drive paths are account isolated and logout revokes only the calling insta
   const upload = await sync.api("/sync", { method: "POST", token: first.token, body: { deck: source, name: "Cats" } });
   assert.equal(upload.status, 200);
   const { decks } = await (await sync.api("/decks", { token: second.token })).json();
-  assert.deepEqual(decks, [{ deckId: source.deckId, name: "Cats", cardCount: 1 }]);
+  assert.deepEqual(decks, [{ deckId: source.deckId, name: "Cats", cardCount: 1, updatedAt: "2026-11-25T14:01:00.000Z" }]);
   assert.deepEqual(await (await sync.api("/decks", { token: unrelated.token })).json(), { decks: [] });
   const path = `/deck?deckId=${encodeURIComponent(source.deckId)}`;
   assert.equal((await sync.api(path, { token: unrelated.token })).status, 404);
   assert.equal((await sync.api("/logout", { method: "POST", token: first.token })).status, 200);
   assert.equal((await sync.api(path, { token: first.token })).status, 401);
   assert.equal((await sync.api(path, { token: second.token })).status, 200);
+});
+
+test("Drive trash is account scoped, repeatable, and blocks stale sync until restored", async () => {
+  const sync = harness();
+  const owner = await sync.login("owner");
+  const observer = await sync.login("owner");
+  const unrelated = await sync.login("other");
+  const source = deck("neko");
+  const path = `/deck?deckId=${encodeURIComponent(source.deckId)}`;
+  const upload = (token, deck) => sync.api("/sync", { method: "POST", token, body: { deck } });
+  const trash = (token) => sync.api(path, { method: "DELETE", token });
+  assert.equal((await upload(owner.token, source)).status, 200);
+  assert.equal((await upload(unrelated.token, source)).status, 200);
+  assert.equal((await trash()).status, 401);
+  assert.equal((await trash(owner.token)).status, 200);
+  assert.equal((await trash(owner.token)).status, 200);
+  assert.deepEqual(sync.notices.at(-1), { type: "deck-changed", deckId: source.deckId });
+  assert.deepEqual(await (await sync.api("/decks", { token: observer.token })).json(), { decks: [] });
+  assert.equal((await sync.api(path, { token: observer.token })).status, 410);
+  assert.equal((await upload(observer.token, deck("inu"))).status, 410);
+  assert.equal((await sync.api(path, { token: unrelated.token })).status, 200);
+  assert.equal(sync.counts().uploads, 2);
+
+  const removed = [...sync.files.values()].find((file) => file.sub === "owner" && file.metadata.trashed);
+  assert.ok(removed);
+  removed.metadata.trashed = false;
+  assert.equal((await sync.api(path, { token: observer.token })).status, 200);
+  assert.equal((await upload(observer.token, deck("inu"))).status, 200);
 });
 
 test("a lost Drive write response retries with one stored file and notifies observers", async () => {

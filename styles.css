@@ -273,6 +273,14 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .default-deck-option:disabled { cursor: progress; opacity: .65; }
 .default-deck-option strong { font-size: 15px; }
 .default-deck-option span { color: #77796f; font-size: 13px; white-space: nowrap; }
+#drive-deck-options .default-deck-option { align-items: flex-start; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+#drive-deck-options .default-deck-option span { white-space: normal; }
+.drive-deck-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
+.drive-deck-trash { display: grid; place-items: center; min-height: 44px; padding: 0; border: 1px solid #e3e2d9; border-radius: 12px; background: #fff; color: #5b5149; }
+.drive-deck-trash:hover:not(:disabled) { background: #f5ebe7; border-color: #d3b9ab; }
+.drive-deck-trash:focus-visible { outline: 3px solid #797d6450; outline-offset: 2px; }
+.drive-deck-trash:disabled { opacity: .65; }
+.drive-deck-trash svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .default-deck-list .default-deck-retry { align-self: flex-start; flex: 0 0 auto; width: max-content; min-width: 120px; min-height: 44px; border-color: #deded5; background: #fff; color: #485143; white-space: nowrap; }
 .default-deck-list .default-deck-retry:hover { border-color: #c8c9bd; background: #f0f1eb; }
 .default-deck-confirmation { width: min(100%, 460px); }

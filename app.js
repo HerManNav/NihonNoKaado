@@ -2248,25 +2248,70 @@ async function openDefaultDecks() {
 }
 
 async function refreshDriveDecks() {
-  if (!deckSync) return;
   const request = ++driveDeckListRequest;
   const section = document.querySelector("#drive-decks");
   const list = document.querySelector("#drive-deck-options");
   const status = document.querySelector("#drive-decks-status");
-  section.hidden = !deckSync.needsDeckList();
-  if (section.hidden) { list.replaceChildren(); return; }
+  section.hidden = false;
+  if (!deckSync?.needsDeckList()) {
+    list.replaceChildren();
+    status.textContent = "No synced decks. Set up Google Drive sync in Settings.";
+    return;
+  }
   status.textContent = "Loading Google Drive decks…";
   try {
     const result = await deckSync.listDecks();
     if (request !== driveDeckListRequest || !result) return;
+    const dateFormat = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: "medium", timeStyle: "short" });
     const options = result.decks.filter(deck => isValidDeckId(deck.deckId)).map(deck => {
       const option = document.createElement("button");
       option.className = "default-deck-option";
       option.type = "button";
       option.dataset.deckId = deck.deckId;
-      option.textContent = deck.name || deck.deckId;
+      const name = deck.name?.trim();
+      const hasName = name && name.toLowerCase() !== "japancards deck";
+      if (hasName) {
+        const title = document.createElement("strong");
+        title.textContent = name;
+        option.append(title);
+      }
+      const count = document.createElement(hasName ? "span" : "strong");
+      count.textContent = `${deck.cardCount} ${deck.cardCount === 1 ? "card" : "cards"}`;
+      const updated = document.createElement("span");
+      const timestamp = Date.parse(deck.updatedAt);
+      if (Number.isFinite(timestamp)) {
+        const time = document.createElement("time");
+        time.dateTime = deck.updatedAt;
+        time.textContent = dateFormat.format(timestamp);
+        updated.append("Last updated ", time);
+      } else {
+        updated.textContent = "Last update unavailable";
+      }
+      option.append(count, updated);
       option.addEventListener("click", () => { void loadDriveDeck(deck.deckId); });
-      return option;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "drive-deck-trash";
+      remove.setAttribute("aria-label", "Move this deck to Google Drive Trash");
+      remove.title = "Move this deck to Google Drive Trash";
+      remove.append(document.querySelector("#drive-deck-trash-icon").content.cloneNode(true));
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Move this deck to Google Drive Trash? Any copy already loaded on a device will stay there.")) return;
+        option.disabled = remove.disabled = true;
+        try {
+          await deckSync?.trashDeck(deck.deckId);
+          await refreshDriveDecks();
+        } catch (error) {
+          if (error.status === 404) await refreshDriveDecks();
+          else status.textContent = "The deck could not be moved to Trash. Try again.";
+        } finally {
+          option.disabled = remove.disabled = false;
+        }
+      });
+      const row = document.createElement("div");
+      row.className = "drive-deck-row";
+      row.append(option, remove);
+      return row;
     });
     list.replaceChildren(...options);
     status.textContent = options.length ? "" : "No decks in Google Drive yet.";

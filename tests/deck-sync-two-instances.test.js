@@ -15,6 +15,7 @@ try { ({ Miniflare } = require("miniflare")); } catch { /* Optional Worker test 
 const root = path.resolve(__dirname, "..");
 const deckKey = "japanese-cards.deck.v1";
 const deckId = "custom:two-instance-test";
+const driveModifiedTime = "2026-11-25T14:30:00.000Z";
 const googleRedirect = "https://sync.example.test/auth/callback";
 const drivePermissionMessage = "JapanCards uses Google Drive only for the folder and deck files it creates for sync. Select the Drive file permission on Google’s consent screen to enable sync.";
 const seed = [
@@ -80,7 +81,7 @@ function fakeGoogle() {
 
   function matchingFiles(account, query) {
     return [...files.values()].filter(file => {
-      if (file.account !== account) return false;
+      if (file.account !== account || file.metadata.trashed) return false;
       const property = /appProperties has\s*\{\s*key\s*=\s*'([^']+)'\s+and\s+value\s*=\s*'([^']*)'\s*\}/g;
       for (const [, key, value] of query.matchAll(property)) {
         if (file.metadata.appProperties?.[key] !== value) return false;
@@ -150,7 +151,7 @@ function fakeGoogle() {
     if (request.method === "POST") {
       const id = metadata.id || randomUUID();
       if (files.has(id)) return response({ error: "file_exists" }, 409);
-      const created = { id, ...metadata };
+      const created = { id, ...metadata, modifiedTime: driveModifiedTime };
       files.set(id, { account, content, metadata: created });
       return response(created);
     }
@@ -323,7 +324,10 @@ async function openMobileImport(instance) {
 async function loadDriveDeck(instance, id) {
   await openMobileImport(instance);
   const option = instance.app.locator(`#drive-deck-options button[data-deck-id="${id}"]`);
-  instance.page.once("dialog", dialog => dialog.accept());
+  await option.getByText("2 cards", { exact: true }).waitFor();
+  assert.match(await option.innerText(), /Last updated/);
+  assert.doesNotMatch(await option.innerText(), /JapanCards deck/i);
+  assert.equal(await option.locator("time").getAttribute("datetime"), driveModifiedTime);
   await option.click();
 }
 
@@ -541,4 +545,27 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
   await mobile.app.locator(`#drive-deck-options button[data-deck-id="${deckId}"]`).waitFor();
   assert.equal(await mobile.app.locator('#drive-deck-options button[data-deck-id="custom:unrelated-deck"]').count(), 0,
     "Switching Google accounts does not reveal the earlier account's other deck");
+
+  const driveOption = mobile.app.locator(`#drive-deck-options button[data-deck-id="${deckId}"]`);
+  const trashButton = mobile.app.getByRole("button", { name: "Move this deck to Google Drive Trash" });
+  mobile.page.once("dialog", dialog => dialog.dismiss());
+  await trashButton.tap();
+  assert.equal(await driveOption.isVisible(), true, "Cancel keeps the Drive deck listed");
+  mobile.page.once("dialog", dialog => dialog.accept());
+  await trashButton.tap();
+  await driveOption.waitFor({ state: "detached" });
+  await mobile.app.getByText("No decks in Google Drive yet.", { exact: true }).waitFor();
+  const removedDeck = [...google.files.values()].find(file => file.account === "another-test-account" && file.content?.deckId === deckId);
+  assert.equal(removedDeck.metadata.trashed, true);
+  await mobile.app.locator("#default-decks-back-button").tap();
+  await waitForCard(mobile, "neko", "kitten");
+  const deniedUpload = mobile.page.waitForResponse(response => new URL(response.url()).pathname === "/sync" && response.status() === 410);
+  await editMeaning(mobile, "neko", "kitten on this device only");
+  await deniedUpload;
+  assert.equal([...google.files.values()].filter(file => file.account === "another-test-account" && file.content?.deckId === deckId).length, 1);
+  await backToHome(mobile);
+  await (await settings(mobile)).uncheck();
+  await openDeck(mobile);
+  await openMobileImport(mobile);
+  await mobile.app.getByText("No synced decks. Set up Google Drive sync in Settings.", { exact: true }).waitFor();
 });

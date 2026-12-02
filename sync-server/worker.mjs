@@ -59,7 +59,9 @@ async function route(request, env, url) {
     if (parts?.length !== 2 || !parts.every(isRandomKey)) return authPage(false);
     return stub(env.LOGINS, parts[0]).fetch(forward(request, `/callback${search}`));
   }
-  if (ACCOUNT_ROUTES.get(pathname) !== request.method) throw new HttpError(404, "not_found");
+  if (ACCOUNT_ROUTES.get(pathname) !== request.method && !(pathname === "/deck" && request.method === "DELETE")) {
+    throw new HttpError(404, "not_found");
+  }
   const headers = new Headers();
   let token = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
   if (pathname === "/events") {
@@ -97,7 +99,7 @@ export default {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
     if (request.method === "OPTIONS") {
-      headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      headers.set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
       headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
       headers.set("Access-Control-Max-Age", "600");
     }
@@ -235,6 +237,12 @@ export class DriveSyncAccount {
         case "/deck": {
           const deckId = url.searchParams.get("deckId");
           if (!isDeckId(deckId)) throw new HttpError(400, "invalid_deck");
+          if (request.method === "DELETE") {
+            return this.withDrive(auth, async (drive) => {
+              await drive.trashDeck(deckId, (id) => this.notify(id));
+              return json({ ok: true });
+            });
+          }
           return this.withDrive(auth, async (drive) => json(await drive.getDeck(deckId)));
         }
         case "/sync": {

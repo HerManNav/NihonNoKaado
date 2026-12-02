@@ -286,7 +286,22 @@
           requested.delete(id);
           const sent = await enqueue(database => readJournal(database, store => store.get(id)));
           if (!sent?.deck || sent.owner !== accountId || !live() || epoch !== generation) continue;
-          const result = await exchangeDeck(sent, token, accountId, connection.signal);
+          let result;
+          try {
+            result = await exchangeDeck(sent, token, accountId, connection.signal);
+          } catch (error) {
+            if (error.status !== 410) throw error;
+            if (!live() || epoch !== generation) return;
+            await enqueue(database => updateJournal(database, id, record => {
+              if (epoch !== generation || record?.owner !== accountId) return record;
+              return {
+                ...record,
+                pendingAccount: record.revision === sent.revision ? undefined : record.pendingAccount,
+                receivedAccount: undefined,
+              };
+            }));
+            continue;
+          }
           if (!result || !validate(result.deck) || result.deck.deckId !== id) throw new Error("Invalid sync deck");
           if (!live() || epoch !== generation) return;
           await enqueue(database => updateJournal(database, id, record => {
@@ -487,11 +502,11 @@
       else if (preferences.pending) { root.clearTimeout(signInTimer); void pollSignIn(); }
     }
 
-    async function authenticated(path) {
+    async function authenticated(path, method = "GET") {
       if (!live()) return null;
       const epoch = generation;
       try {
-        const result = await request(path, { token: preferences.session.token, parent: connection.signal });
+        const result = await request(path, { method, token: preferences.session.token, parent: connection.signal });
         return epoch === generation ? result : null;
       } catch (error) {
         if (epoch !== generation) return null;
@@ -522,6 +537,7 @@
       needsDeckList: () => Boolean(live()),
       listDecks: () => authenticated("/decks"),
       getDeck: deckId => authenticated(deckPath(deckId)),
+      trashDeck: deckId => authenticated(deckPath(deckId), "DELETE"),
       pausedViewEnded: () => { void applyLatest().catch(() => {}); },
       record(current, options) {
         void capture(current, options).then(() => wake(current.deckId), () => {});

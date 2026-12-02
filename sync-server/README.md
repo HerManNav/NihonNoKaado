@@ -4,6 +4,8 @@ Use the same sync Worker endpoint on the web and Android within each environment
 
 `wrangler.toml` hosts the web app, public information, privacy policy, and testing sync API. `wrangler.production.toml` defines a separate production sync API at `sync.nihonnokaado.com`. Set its production Google client ID and configure its own `GOOGLE_CLIENT_SECRET` and `SYNC_SESSION_SECRET` before deployment. The exact production redirect is `https://sync.nihonnokaado.com/auth/callback`. After verifying that endpoint, set `data-production-endpoint` on the sync meta element in `index.html` and rebuild both bundles. Existing browser and Android deck data remain local during cutover. Users sign in again for production and can export and import test decks if they need to carry them over.
 
+Cloudflare Workers Builds deploys the public frontend Worker `japancards-sync` from `main`. Its build root is `sync-server`, its build command is `node ../android-app/scripts/copy-web.mjs --browser`, and its deploy command is `npx --yes wrangler@4.170.0 deploy --config wrangler.toml`. Changes to the production sync API use a separate deployment with `wrangler.production.toml`.
+
 ## Setup
 
 1. Enable the Google Drive API and configure the Google OAuth consent screen. Create a **Web application** OAuth client for the Worker callback and register its exact HTTPS redirect URI, such as `https://sync.example.com/auth/callback`. For consent in testing mode, add the Google accounts that will test sign-in. Use a domain you can verify if Google requires domain ownership for release. [Google setup](https://developers.google.com/workspace/guides/create-credentials) · [Domain verification](https://support.google.com/cloud/answer/13804266)

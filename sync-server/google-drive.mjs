@@ -6,8 +6,9 @@ const DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const FOLDER_NAME = "JapanCards";
 const FOLDER_TYPE = "application/vnd.google-apps.folder";
 const JSON_TYPE = "application/json";
-const FIELDS = "id,name,mimeType,parents,trashed,description,appProperties";
+const FIELDS = "id,name,mimeType,parents,trashed,description,appProperties,modifiedTime";
 const FOLDER_QUERY = `'root' in parents and name = '${FOLDER_NAME}' and mimeType = '${FOLDER_TYPE}' and trashed = false and appProperties has { key='japanCardsSync' and value='folder-v1' }`;
+const removedDeckKey = hash => `drive:removed:${hash}`;
 
 function isOwned(file, type) {
   return file && !file.trashed && file.appProperties?.japanCardsSync === type;
@@ -18,7 +19,12 @@ function deckMetadata(file) {
   try {
     const data = JSON.parse(file.description);
     if (typeof data?.deckId !== "string" || typeof data?.name !== "string") return null;
-    return { deckId: data.deckId, name: data.name, cardCount: Number(file.appProperties.cardCount) || 0 };
+    return {
+      deckId: data.deckId,
+      name: data.name,
+      cardCount: Number(file.appProperties.cardCount) || 0,
+      updatedAt: typeof file.modifiedTime === "string" ? file.modifiedTime : null,
+    };
   } catch {
     return null;
   }
@@ -154,12 +160,36 @@ export class DriveFiles {
   }
 
   async getDeck(deckId) {
-    const folder = await this.folder();
-    if (!folder) throw new HttpError(404, "deck_not_found");
     const hash = await digest(deckId);
-    const { file } = await this.locateDeck(folder.id, hash, `drive:deck:${folder.id}:${hash}`);
-    if (!file) throw new HttpError(404, "deck_not_found");
+    const folder = await this.folder();
+    const { file } = folder ? await this.locateDeck(folder.id, hash, `drive:deck:${folder.id}:${hash}`) : {};
+    if (!file) {
+      if (await this.storage.get(removedDeckKey(hash))) throw new HttpError(410, "deck_removed");
+      throw new HttpError(404, "deck_not_found");
+    }
     return this.readDeck(file, deckId);
+  }
+
+  async trashDeck(deckId, notify) {
+    const hash = await digest(deckId);
+    const removed = removedDeckKey(hash);
+    const folder = await this.folder();
+    const key = folder && `drive:deck:${folder.id}:${hash}`;
+    const { file } = folder ? await this.locateDeck(folder.id, hash, key) : {};
+    if (file) {
+      if (deckMetadata(file)?.deckId !== deckId) throw new HttpError(409, "drive_deck_invalid");
+      // Record the removal before mutating Drive, including when its response is lost.
+      await this.storage.put(removed, true);
+      await this.request(`${DRIVE_API}/${encodeURIComponent(file.id)}?fields=id,trashed`, {
+        method: "PATCH",
+        headers: { "Content-Type": JSON_TYPE },
+        body: JSON.stringify({ trashed: true }),
+      });
+    } else if (!await this.storage.get(removed)) {
+      throw new HttpError(404, "deck_not_found");
+    }
+    if (key) await this.storage.delete(`pending:${key}`);
+    notify(deckId);
   }
 
   async upload(file, metadata, deckJson) {
@@ -188,11 +218,14 @@ export class DriveFiles {
 
   async sync(incoming, name, notify) {
     const { deckId } = incoming;
-    const folder = await this.folder(true);
     const hash = await digest(deckId);
+    const removed = await this.storage.get(removedDeckKey(hash));
+    const folder = await this.folder(!removed);
+    if (!folder) throw new HttpError(410, "deck_removed");
     const key = `drive:deck:${folder.id}:${hash}`;
     const pending = `pending:${key}`;
     const { file, reservedId } = await this.locateDeck(folder.id, hash, key);
+    if (removed && !file) throw new HttpError(410, "deck_removed");
     const remote = file ? await this.readDeck(file, deckId) : null;
     const deck = DeckSyncCore.merge(remote?.deck ?? null, incoming);
     const deckJson = JSON.stringify(deck);
