@@ -1,37 +1,77 @@
 # JapanCards Drive sync Worker
 
-Use the same sync Worker endpoint on the web and Android within each environment so both share a coordinator. Its per-account Durable Object serializes read, merge, and write against the user's Google Drive, then sends deck IDs as WebSocket invalidations.
+## Deployments
 
-`wrangler.toml` hosts the web app, public information, privacy policy, and testing sync API. `wrangler.production.toml` defines a separate production sync API at `sync.nihonnokaado.com`. Set its production Google client ID and configure its own `GOOGLE_CLIENT_SECRET` and `SYNC_SESSION_SECRET` before deployment. The exact production redirect is `https://sync.nihonnokaado.com/auth/callback`. After verifying that endpoint, set `data-production-endpoint` on the sync meta element in `index.html` and rebuild both bundles. Existing browser and Android deck data remain local during cutover. Users sign in again for production and can export and import test decks if they need to carry them over.
+| Surface | Worker or package | Release path |
+| --- | --- | --- |
+| `nihonnokaado.com` and `www.nihonnokaado.com` | `japancards-sync`, [wrangler.toml](wrangler.toml) | Cloudflare Workers Builds from GitHub `main` |
+| Testing API on the same Worker's `workers.dev` address | `japancards-sync`, [wrangler.toml](wrangler.toml) | Same Workers Builds release, with its own Google OAuth project and secrets |
+| Production API at `sync.nihonnokaado.com` | `japancards-sync-production`, [wrangler.production.toml](wrangler.production.toml) | Separate Wrangler deployment |
+| Android | `com.example.japanesecards` | Build and distribute the APK separately. The packaged app uses the production sync API. |
 
-Cloudflare Workers Builds deploys the public frontend Worker `japancards-sync` from `main`. Its build root is `sync-server`, its build command is `node ../android-app/scripts/copy-web.mjs --browser`, and its deploy command is `npx --yes wrangler@4.170.0 deploy --config wrangler.toml`. Changes to the production sync API use a separate deployment with `wrangler.production.toml`.
+The public browser app and the installed APK use the production sync endpoint selected by `data-production-endpoint` in [index.html](../index.html). The fallback endpoint is for testing. Both devices must use the same endpoint and Google account to share decks. Sessions and journals are scoped to the endpoint. Switching environments can require a new sign-in, and portable exports can carry decks between environments. See the [sync spec](../docs/specs/deck-sync.md) for local storage and merge behavior.
 
-## Setup
+### Web release from GitHub
 
-1. Enable the Google Drive API and configure the Google OAuth consent screen. Create a **Web application** OAuth client for the Worker callback and register its exact HTTPS redirect URI, such as `https://sync.example.com/auth/callback`. For consent in testing mode, add the Google accounts that will test sign-in. Use a domain you can verify if Google requires domain ownership for release. [Google setup](https://developers.google.com/workspace/guides/create-credentials) · [Domain verification](https://support.google.com/cloud/answer/13804266)
-2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_REDIRECT_URI` in [wrangler.toml](wrangler.toml). Set `GOOGLE_OAUTH_TESTING` to `"true"` when the Google project is in Testing mode so the app can explain Google's consent notice. Set `ALLOWED_ORIGINS` to a comma-separated list of exact frontend origins, including `https://localhost` for the default Android WebView and each HTTPS web origin.
-3. Set `japancards-sync-endpoint` in the root [index.html](../index.html) to the Worker's HTTPS origin. From the repository root, generate the shared frontend bundle and deploy the Worker. Its root serves the browser app, and the same HTTPS origin serves the sync API. The `/decks` API requires authentication, while `/decks/manifest.json` and the bundled deck files are static assets. [Cloudflare static assets](https://developers.cloudflare.com/workers/static-assets/binding/)
+In Cloudflare, open **Workers & Pages → japancards-sync → Settings → Builds**. The Git repository is `HerManNav/NihonNoKaado`, the production branch is `main`, and preview builds are off. The root is `sync-server`. Cloudflare runs these commands from that directory with a build token stored in Cloudflare. [Workers Builds configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
 
-   ```sh
-   npm --prefix android-app run copy-web -- --browser
-   npx wrangler deploy --config sync-server/wrangler.toml
-   ```
+```sh
+node ../android-app/scripts/copy-web.mjs --browser
+npx --yes wrangler@4.170.0 deploy --config wrangler.toml
+```
 
-4. On first setup, set the Google client secret and a separate, randomly generated session secret with at least 32 characters. Keep the session secret across deploys. Replacing it invalidates existing sessions and prevents decryption of their stored Google grants. [Cloudflare deployment](https://developers.cloudflare.com/workers/wrangler/commands/)
+After a push, check **Workers Builds: japancards-sync** on the exact GitHub commit. The separate **Cloudflare Pages** check belongs to another project. In the Worker's **Deployments → View Build History**, verify the commit, successful deploy, and active Worker version. Then check the public URL and one changed asset or behavior. The **Retry build** action reruns a failed build using the saved configuration. [Build history and troubleshooting](https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/)
 
-   ```sh
-   npx wrangler secret put GOOGLE_CLIENT_SECRET --config sync-server/wrangler.toml
-   npx wrangler secret put SYNC_SESSION_SECRET --config sync-server/wrangler.toml
-   ```
+For a local build check, run the following from the repository root. In an emergency, the same Wrangler command without `--dry-run` uploads the local bundle directly. Record the source commit because this path can deploy files outside Git. Keep subsequent Git builds in mind when recovering an incident.
 
-5. Rebuild Android from the same checkout and install the app on the phone.
+```sh
+node android-app/scripts/copy-web.mjs --browser
+npx --yes wrangler@4.170.0 deploy --dry-run --config sync-server/wrangler.toml
+```
 
-The Worker requests `openid` and `drive.file`. The latter lets it discover and write the folder and files created by this application. If a separate folder named `JapanCards` already exists, the Worker creates its own tagged folder. Direct edits to the Drive sync files can interrupt sync. The app preserves data when it detects damaged or ambiguous Drive content. [Google Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
+### Production API and Android release
 
-Google credentials are encrypted before Durable Object storage. Deck contents persist in Drive. Toggling sync off retains the JapanCards session. Logging out revokes that installation's session. When the last installation logs out, the Worker removes its stored Google credentials. Google may independently expire or revoke authorization, in which case sync asks for sign-in again. Google issues seven-day refresh grants for external apps in testing mode that request Drive access. [Google refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)
+Run the API tests first. Deploy compatible API changes before a web or APK release that depends on them. Invoke this command from the repository root with the production Cloudflare account. The frontend build leaves this Worker on its current version.
 
-## Verification
+```sh
+node --test sync-server/worker.test.mjs tests/deck-sync-core.test.js
+npx --yes wrangler@4.170.0 deploy --config sync-server/wrangler.production.toml
+```
 
-Open the Worker's root URL in a browser and the Android app on your phone. Select **Sync decks** and **Continue with Google**, then sign in with the same Google test account on both. Turn on sync with a deck loaded in one instance, then select that deck under **Import deck → Google Drive decks** on the other. Add, edit, and delete cards from either instance and verify the changes appear in both.
+Build Android from the same commit using [the Android platform instructions](../docs/specs/platforms.md#capacitor-android). For a connected test phone, `adb install -r android-app/android/app/build/outputs/apk/debug/app-debug.apk` updates the app in place when the package and signing key match. Confirm that the app launches and its existing deck and sync preference are present.
 
-The local integration harness uses the actual Worker and Durable Objects with a simulated Google API. See [the sync spec](../docs/specs/deck-sync.md) for merge and client behavior.
+### Rollback
+
+Use the affected Worker's **Deployments** page to identify a known-good version. Check compatibility with the deployed clients before rolling back the production API. A Worker rollback changes which version serves traffic. Drive files and Durable Object state still reflect writes made by the newer release. Follow up with the corresponding fix or revert on `main` so a later push preserves the intended behavior. [Cloudflare rollback documentation](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+
+## Google Cloud and secrets
+
+For a new environment, enable the Google Drive API and create a **Web application** OAuth client. The callback must exactly match `GOOGLE_REDIRECT_URI` in the target Wrangler config. Production uses `https://sync.nihonnokaado.com/auth/callback` and a published consent screen on the verified domain. Keep the public support address, homepage, and privacy policy current. For Testing mode, set `GOOGLE_OAUTH_TESTING` to `"true"` and add approved test users in Google Cloud. These users still authorize their own Drive accounts. [Google OAuth client setup](https://developers.google.com/workspace/guides/create-credentials) · [Domain verification](https://support.google.com/cloud/answer/13804266)
+
+The Worker requests `openid` and `drive.file`. The latter lets it discover and write its own tagged `JapanCards` folder and files. If a separate folder has the same name, the Worker creates its own. Set `ALLOWED_ORIGINS` to the exact browser origins plus `https://localhost` for the Android WebView. [Google Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
+
+The OAuth client ID is public configuration. Store the client secret and a separate random session secret of at least 32 characters as Cloudflare Worker secrets. On initial production setup, enter the values when prompted by these commands. For the testing Worker, use `sync-server/wrangler.toml` and separate values. Preserve each session secret through routine releases. Replacing it invalidates that environment's sessions and prevents decryption of its stored Google grants. [Wrangler command reference](https://developers.cloudflare.com/workers/wrangler/commands/)
+
+```sh
+npx --yes wrangler@4.170.0 secret put GOOGLE_CLIENT_SECRET --config sync-server/wrangler.production.toml
+npx --yes wrangler@4.170.0 secret put SYNC_SESSION_SECRET --config sync-server/wrangler.production.toml
+```
+
+Google refresh credentials are encrypted in Durable Object storage, and deck contents persist in Drive. Turning sync off keeps the installation session. Logging out revokes that installation's session. The last logout removes the server's stored Google credentials for that environment. Google can also expire or revoke authorization independently. [Google refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)
+
+## Verification and troubleshooting
+
+1. Use a disposable deck and sign both the webapp and Android into the same Google account. Select the same synced deck through **Import deck → Google Drive decks** on both. Confirm the card count and last-update time are visible.
+2. Add, edit, and delete a card from each device. Verify each change on the other with both devices in the foreground. In a separate check, leave a practice session open and verify a remote change appears after leaving it.
+3. Use the bin on the disposable deck. Cancel once and check it remains listed. Confirm once and verify it disappears from the Drive catalog while the loaded local copy still works. A stale device upload should leave the file in Trash. Restore the file from Google Drive Trash if needed.
+4. Turn sync off and verify the setup guidance in Import. Re-enable it to check that the existing installation session is reused.
+
+| Symptom | Check |
+| --- | --- |
+| GitHub reports success but the website is stale | Check the Workers Builds job for `japancards-sync`, confirm the live deployment version and domain, then reload the browser or installed PWA. |
+| Google sign-in completes but sync stays off | Check the Drive file permission on the consent screen. A Google identity grant alone leaves sync off. Confirm the OAuth environment and exact callback if sign-in cannot start. |
+| Two devices show different decks | Check the endpoint, account, and selected deck on each. Drive Import loads the shared deck ID. Two separately edited legacy JSON files can remain distinct. |
+| A local deck is still present after cloud removal | The bin moves only the Drive file to Trash. The API returns `410 deck_removed` for attempts to sync that ID while the cloud file is missing. Restore the file in Drive to resume syncing that ID. |
+| The API reports a damaged or duplicate Drive file | Back up the local deck by exporting it first. Inspect the Drive folder and identifiers before editing or moving anything. The Worker stops on ambiguous or damaged data. |
+
+The [test map](../docs/specs/test-map.md) covers the local browser harness, which runs the real Worker and Durable Objects against a simulated Google API. Use the live checks above for OAuth, the public domain, and the installed APK.

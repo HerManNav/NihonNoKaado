@@ -26,6 +26,16 @@ The client saves the visible deck through existing storage and tracks per-deck s
 
 During learning, an open card edit, an inline draft, or the tutorial, incoming changes are saved in the journal and held from the visible deck. Finishing or leaving practice applies queued changes to the current deck. Learning history stays on the installation.
 
+## Code ownership
+
+| Source | Responsibility |
+| --- | --- |
+| [app.js](../../app.js) | Deck persistence, Settings, Drive Import, and when the UI can apply remote changes |
+| [deck-sync.js](../../deck-sync.js) | Local journal, installation session, sync requests, and WebSocket invalidations |
+| [deck-sync-core.js](../../deck-sync-core.js) | Shared card identity, merge rules, and sync document validation |
+| [worker.mjs](../../sync-server/worker.mjs) | OAuth login and API routing, account sessions, serialized sync work, and observer notifications |
+| [google-drive.mjs](../../sync-server/google-drive.mjs) | Drive file lookup, catalog metadata, uploads, trash, and removal markers |
+
 ## Verification
 
 The [Worker setup](../../sync-server/README.md) lists the deployment settings and live acceptance steps. The local browser harness serves two separate app origins against a real local Worker and Durable Objects with a simulated Google API.

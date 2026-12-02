@@ -6,12 +6,14 @@ Focused command: `node --test tests/<file>.test.js`. Full maintenance suite: `no
 
 Optional browser proof: `node --test tests/tutorial-browser.test.js` runs when Playwright is resolvable (through a local install or `NODE_PATH`); otherwise its sixteen cases report skipped. Install Playwright's Chromium or set `JAPANESE_CARDS_BROWSER_CHANNEL=msedge` to use installed Edge. The harness serves local runtime assets on an ephemeral loopback port and uses fresh browser contexts. No browser dependency is required for the ordinary Node suite.
 
+For Drive sync, run `node --test sync-server/worker.test.mjs tests/deck-sync-core.test.js tests/deck-sync-two-instances.test.js`. The two-instance test also needs Playwright and Miniflare resolvable by Node. It serves the web and touch PWA on separate local origins, runs the actual Worker, and simulates Google. The test reports a skip when either optional dependency is missing. See the [release runbook](../../sync-server/README.md#verification-and-troubleshooting) for real Google and Android checks.
+
 ## Complete file map
 
 | Subsystem | Test files | Evidence |
 | --- | --- | --- |
 | Core cards, conversion, search, sampling/progress | `deck-core.test.js` | Compatibility, pure helpers, exact ranges, meaning cycles |
-| Google Drive sync | `deck-sync-core.test.js`, `deck-sync-two-instances.test.js`, [Worker tests](../../sync-server/worker.test.mjs) | Merge convergence, account boundaries, two-origin web and touch PWA propagation, practice deferral |
+| Google Drive sync | `deck-sync-core.test.js`, `deck-sync-two-instances.test.js`, [Worker tests](../../sync-server/worker.test.mjs) | Merge convergence, account boundaries, two-origin web and touch PWA propagation, practice deferral, catalog metadata, trash confirmation, and stale upload protection |
 | Deck UI and search | `deck-inline-entry.test.js`, `deck-search.test.js`, `deck-menu-hover.test.js` | Input/keyboard wiring, source indices, hover hit areas |
 | Form reset/edit return | `card-form-reset.test.js`, `edit-return-position.test.js` | Dependent fields, edit/cancel state and scroll |
 | Practice and history | `practice-swipe.test.js` | Gestures/timing, grades/review, identity/fingerprint races, summary |
@@ -33,7 +35,7 @@ Optional browser proof: `node --test tests/tutorial-browser.test.js` runs when P
 
 - Fake DOM and static source checks cannot establish rendered layout, actual focus/accessibility behavior, real touch gestures, or every browser event sequence.
 - Corpus integrity/reproducibility establishes consistent output, not universal linguistic accuracy. Most expanded-corpus annotations are automatic; full Spanish output lacks independent proofreading.
-- Browser end-to-end coverage is limited to the optional tutorial workflow; there is no comprehensive app-wide browser suite, native Downloads permission integration, or verified full PWA offline scenario.
+- Optional browser end-to-end coverage includes tutorials and Drive sync. Native Downloads permissions, real Google OAuth, and the full PWA offline scenario require separate checks.
 - Some behavior is documented from implementation alone (for example PWA network exception versus HTTP error fallback and native file collision handling). Do not label these paths tested merely because adjacent configuration tests exist.
 
 For a behavior change, run the owning tests and relevant boundary tests. For documentation-only work, verify links, source symbols, test inventory, and diff whitespace. Report actual commands/results; do not infer success from test names.
