@@ -306,6 +306,26 @@ test("blank inline romaji resets dependent fields and search without moving the 
   assert.deepEqual(cards, beforeCards);
 });
 
+test("the card form's Add another meaning button appends and focuses a new entry", () => {
+  const { context, docNodes, englishMeanings } = setup();
+  context.editingCardIndex = 0;
+  const existingMeaning = context.addMeaningInput("cat", { english: "I like cats." });
+  const button = new FakeElement("button");
+  docNodes["#card-form-add-meaning"] = button;
+  vm.runInContext(getFunction('document.querySelector("#card-form-add-meaning")', 'japaneseInput.addEventListener("keydown"'), context);
+
+  button.fire("click");
+
+  const [original, added] = englishMeanings.querySelectorAll(".meaning-entry-group");
+  assert.equal(englishMeanings.childElementCount, 2);
+  assert.equal(original.querySelector(".meaning-translation"), existingMeaning);
+  assert.equal(existingMeaning.value, "cat");
+  assert.equal(original.querySelector(".meaning-example-english").value, "I like cats.");
+  assert.equal(added.querySelector(".meaning-translation").value, "");
+  assert.equal(added.querySelector(".meaning-translation").focused, true);
+  assert.equal(added.querySelectorAll(".meaning-example-romaji, .meaning-example-hiragana, .meaning-example-english").length, 3);
+});
+
 test("blank standalone Add input resets meaning, reading, feedback, and suggestions", () => {
   const state = setup();
   const { context, standaloneJapanese, standaloneHiragana, englishMeanings, addFeedback, addSuggestions, addMatches, addEmpty, cards } = state;

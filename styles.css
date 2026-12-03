@@ -320,8 +320,8 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .deck-entry-actions { display: flex; gap: 8px; }
 .deck-entry-action-group { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: stretch; gap: 5px; }
 .deck-entry-actions button { width: 100%; min-width: 0; min-height: 42px; padding: 10px 12px; font-size: 13px; }
-.deck-entry-actions .deck-add-meaning { border-color: #deded8; background: #f4f4f0; color: #65665f; }
-.deck-entry-actions .deck-add-meaning:hover { border-color: #d2d2ca; background: #ecece6; }
+.card-form .card-form-add-meaning, .deck-entry-actions .deck-add-meaning { border-color: #deded8; background: #f4f4f0; color: #65665f; }
+.card-form .card-form-add-meaning:hover, .deck-entry-actions .deck-add-meaning:hover { border-color: #d2d2ca; background: #ecece6; }
 .deck-add-card { width: auto; }
 .deck-action-hint { color: #85867e; font-size: 11px; line-height: 1.35; text-align: center; }
 .deck-entry-hints { display: flex; flex-direction: column; align-self: start; gap: 5px; color: #77796f; font-size: 11px; line-height: 1.3; }
@@ -355,6 +355,7 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .meaning-entry-group > input { margin-bottom: 0; }
 .meaning-example-fields { display: flex; flex-direction: column; gap: 7px; padding-left: 12px; border-left: 2px solid #e8e9e1; }
 .meaning-example-fields input { margin-bottom: 0; }
+.card-form .card-form-add-meaning { flex: none; margin: 12px 0; }
 .meaning-tab-hint { align-self: flex-end; margin: 8px 0 12px; color: #85867e; font-size: 12px; text-align: right; }
 .enter-hint { align-self: center; margin: 8px 0 16px; color: #85867e; font-size: 12px; text-align: center; }
 .form-actions { display: flex; gap: 10px; }

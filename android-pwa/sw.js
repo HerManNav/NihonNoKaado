@@ -1,4 +1,4 @@
-const CACHE_NAME = "japanese-cards-pwa-v83";
+const CACHE_NAME = "japanese-cards-pwa-v84";
 const APP_FILES = [
   "./",
   "./index.html",

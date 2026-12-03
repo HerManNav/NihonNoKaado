@@ -2785,6 +2785,10 @@ cardForm.addEventListener("keydown", (event) => {
   }
 });
 
+document.querySelector("#card-form-add-meaning").addEventListener("click", () => {
+  addMeaningInput().focus();
+});
+
 japaneseInput.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     event.preventDefault();

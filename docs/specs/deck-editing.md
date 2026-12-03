@@ -2,7 +2,7 @@
 
 ## Entry surfaces
 
-The current-deck list renders an inline entry row above existing cards. Cards show romaji, hiragana, meanings, Edit, and Remove. Inline save prepends a new card; the separate add form appends a new card. Both allow multiple meanings, each with its own three example fields. Save waits for pending suggestions/annotation, then rejects stale results if the form changed or was left. Storage failures show feedback and prevent replacing current in-memory cards with an unsaved result.
+The current-deck list renders an inline entry row above existing cards. Cards show romaji, hiragana, meanings, Edit, and Remove. Inline save prepends a new card; the separate add form appends a new card. Both allow multiple meanings, each with its own three example fields. On web and Android, the separate form's Add another meaning button appends and focuses a blank meaning in both add and edit modes. Save waits for pending suggestions/annotation, then rejects stale results if the form changed or was left. Storage failures show feedback and prevent replacing current in-memory cards with an unsaved result.
 
 Romaji edits auto-fill hiragana until manually edited, unless the reading is empty. Saved readings compact whitespace. Clearing the Japanese input or pressing Escape there clears dependent meaning/example fields. Editing preserves unchanged token annotations; changed examples are analyzed again. Separate-form save/cancel returns to the prior screen and restores deck scroll/card position. Successful add resets entry fields and returns focus to Japanese input.
 
