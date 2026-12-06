@@ -180,32 +180,33 @@
     const right = left + width;
     const bottom = top + height;
     tooltip.style.width = `${Math.min(300, width - 24)}px`;
-    tooltip.style.maxHeight = `${height - 24}px`;
+    let maxTooltipHeight = height - 24;
+    // Measure overflowing content without lifting the current height limit and retriggering layout.
+    let tooltipHeight = Math.min(maxTooltipHeight, tooltip.scrollHeight + tooltip.offsetHeight - tooltip.clientHeight);
     const preferredPlacement = !skipped && (reviewCursor === null || index === 23) ? step().placement : null;
     if (preferredPlacement === "card-top-right" || preferredPlacement === "above-summary") {
-      document.documentElement.style.setProperty("--tutorial-tip-height", `${tooltip.offsetHeight}px`);
+      document.documentElement.style.setProperty("--tutorial-tip-height", `${tooltipHeight}px`);
     }
     let raw = target?.getBoundingClientRect();
     if (raw && target.id === "starter-deck-options" && (raw.bottom > bottom - 12 || raw.top < top + 12
-      || Math.max(raw.top - top - 24, bottom - raw.bottom - 24) < tooltip.offsetHeight)) {
+      || Math.max(raw.top - top - 24, bottom - raw.bottom - 24) < tooltipHeight)) {
       window.scrollBy({ top: raw.top - top - 12, behavior: "instant" });
       raw = target.getBoundingClientRect();
     }
     // Keep the example group visible when a narrow window or keyboard reduces the available space.
     if (raw && target.closest("#word-list") && (raw.bottom > bottom - 12 || raw.top < top + 12
-      || Math.max(raw.top - top - 24, bottom - raw.bottom - 24) < Math.min(180, tooltip.offsetHeight))) {
+      || Math.max(raw.top - top - 24, bottom - raw.bottom - 24) < Math.min(180, tooltipHeight))) {
       window.scrollBy({ top: raw.top - top - 12, behavior: "instant" });
       raw = target.getBoundingClientRect();
     }
     const form = target?.closest(".deck-entry-row");
     if (form) {
       const bounds = form.getBoundingClientRect();
-      const tipHeight = tooltip.offsetHeight;
-      if (bounds.height + tipHeight + 36 <= height && bounds.top - top - 24 < tipHeight
-        && bottom - bounds.bottom - 24 < tipHeight && bounds.left - left < tooltip.offsetWidth + 24
+      if (bounds.height + tooltipHeight + 36 <= height && bounds.top - top - 24 < tooltipHeight
+        && bottom - bounds.bottom - 24 < tooltipHeight && bounds.left - left < tooltip.offsetWidth + 24
         && right - bounds.right < tooltip.offsetWidth + 24) {
         // Tutorial-only bottom space lets the tip sit below the form instead of covering the next fields.
-        window.scrollBy({ top: Math.ceil(bounds.bottom + tipHeight + 24 - bottom) + 1, behavior: "instant" });
+        window.scrollBy({ top: Math.ceil(bounds.bottom + tooltipHeight + 24 - bottom) + 1, behavior: "instant" });
         raw = target.getBoundingClientRect();
       }
     }
@@ -224,7 +225,6 @@
       box(shades[0], 0, 0, window.innerWidth, Math.max(window.innerHeight, bottom));
       shades.slice(1).forEach(shade => box(shade, 0, 0, 0, 0));
     }
-    let tooltipHeight = tooltip.offsetHeight;
     let y = top + (height - tooltipHeight) / 2;
     let x = left + (width - tooltip.offsetWidth) / 2;
     if (rect && preferredPlacement === "below-count") {
@@ -276,12 +276,13 @@
         const above = rect.top - top - 24;
         const below = bottom - rect.bottom - 24;
         const useAbove = above >= tooltipHeight || above > below;
-        tooltip.style.maxHeight = `${Math.max(80, useAbove ? above : below)}px`;
-        tooltipHeight = tooltip.offsetHeight;
+        maxTooltipHeight = Math.min(maxTooltipHeight, Math.max(80, useAbove ? above : below));
+        tooltipHeight = Math.min(tooltipHeight, maxTooltipHeight);
         y = useAbove ? rect.top - tooltipHeight - 12 : rect.bottom + 12;
         x = Math.max(left + 12, Math.min(right - tooltip.offsetWidth - 12, rect.left));
       }
     }
+    tooltip.style.maxHeight = `${maxTooltipHeight}px`;
     tooltip.style.left = `${x}px`;
     tooltip.style.top = `${Math.max(top + 12, Math.min(bottom - tooltipHeight - 12, y))}px`;
   }

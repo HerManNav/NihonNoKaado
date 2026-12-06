@@ -754,6 +754,15 @@ test("Prev crosses Home, entry, menu, and import steps without losing the demo o
   const compact = await starterDeckSpotlight(page);
   assert.equal(compact.scrollable, true, "Short viewports scroll inside the highlighted group");
   await next(page, 14);
+  const prevTops = await page.locator("#tutorial-prev").evaluate(async button => {
+    const tops = [];
+    for (let frame = 0; frame < 6; frame += 1) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      tops.push(button.getBoundingClientRect().top);
+    }
+    return tops;
+  });
+  assert.ok(Math.max(...prevTops) - Math.min(...prevTops) < 0.1, "Prev stays in place on the compact import tip");
   await previous(page, 13);
   await starterDeckSpotlight(page);
   await next(page, 14);
