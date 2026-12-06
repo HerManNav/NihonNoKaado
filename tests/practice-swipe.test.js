@@ -280,7 +280,7 @@ test("practice exit timers cannot advance after leaving practice", () => {
   assert.equal(vm.runInContext("practiceAdvanceTimer", context), null);
 });
 
-test("a miss pulses and fades at the release position with a single vibration", () => {
+test("a miss pulses at the release position then slides left with a single vibration", () => {
   const { context, flashcard, timers } = makeHarness();
   context.practicePhase = "revealed";
   vm.runInContext('gradePracticeCard("incorrect", 120)', context);
@@ -446,7 +446,8 @@ test("feedback layout, miss action, summary, and responsive gesture affordances 
   assert.ok(html.indexOf('id="correctly-guessed-button"') < html.indexOf('id="flashcard"'));
   assert.ok(html.indexOf('id="flashcard"') < html.indexOf('id="remember-later-button"'));
   assert.doesNotMatch(html, /practice-action-slot/);
-  assert.match(styles, /\.session-progress \{ width: 100%; margin-top: 18px; \}/);
+  assert.match(styles, /\.session-progress \{[^\n]*flex: none;[^\n]*width: 100%/);
+  assert.match(styles, /\.is-confirming-miss\.is-miss-exit \{ transform: translate3d\(-115%, var\(--drag-y/);
   assert.match(styles, /\.practice-drop-zone \{[^\n]*justify-content: center/);
   assert.match(styles, /\.summary-missed-list \{[^\n]*text-align: center/);
   assert.match(styles, /\.summary-missed-list li \{[^\n]*text-align: center/);

@@ -112,12 +112,20 @@
             <button id="flashcard" class="flashcard" type="button" aria-expanded="false" aria-label="Reveal the answer">
               <span class="flashcard-inner">
                 <span class="flashcard-face flashcard-front" id="flashcard-front" aria-hidden="false">
-                  <span id="prompt-word" class="prompt-word"></span>
-                  <span id="reveal-hint" class="reveal-hint">Tap to reveal translation</span>
+                  <span class="flashcard-scroll">
+                    <span class="flashcard-copy">
+                      <span id="prompt-word" class="prompt-word"></span>
+                      <span id="reveal-hint" class="reveal-hint">Tap to reveal translation</span>
+                    </span>
+                  </span>
                 </span>
                 <span class="flashcard-face flashcard-back" id="flashcard-back" aria-hidden="true">
-                  <span id="back-prompt-word" class="prompt-word back-prompt-word"></span>
-                  <span id="answer-word" class="answer-word"></span>
+                  <span class="flashcard-scroll">
+                    <span class="flashcard-copy">
+                      <span id="back-prompt-word" class="prompt-word back-prompt-word"></span>
+                      <span id="answer-word" class="answer-word"></span>
+                    </span>
+                  </span>
                 </span>
               </span>
             </button>

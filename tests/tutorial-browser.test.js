@@ -48,7 +48,7 @@ async function session(t, { language, seen = false, saved = false, mobile = fals
     sessionStorage.setItem("browser-test-seeded", "true");
     if (language) localStorage.setItem("japanese-cards.current-language", language);
     if (seen) localStorage.setItem("japanese-cards.tutorial-seen.v1", "true");
-    if (saved) localStorage.setItem("japanese-cards.deck.v1", JSON.stringify([savedCard]));
+    if (saved) localStorage.setItem("japanese-cards.deck.v1", JSON.stringify([saved === true ? savedCard : saved]));
   }, { language, seen, saved, savedCard, origin });
   const page = await context.newPage();
   const errors = [];
@@ -64,14 +64,20 @@ async function tip(page, number, { introEnd = false } = {}) {
   await page.waitForFunction(counter => document.querySelector("#tutorial-counter")?.textContent === counter, counter);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   // Scroll clamping and resized catalog groups can settle over more than one browser frame.
-  await page.waitForFunction(() => {
+  await page.waitForFunction(number => {
     const tip = document.querySelector(".tutorial-tooltip").getBoundingClientRect();
     const spot = document.querySelector(".tutorial-spotlight");
     const hole = spot.getBoundingClientRect();
     const footer = document.querySelector(".tutorial-footer").getBoundingClientRect();
     const overlap = !spot.hidden && tip.left < hole.right && tip.right > hole.left && tip.top < hole.bottom && tip.bottom > hole.top;
+    if (number === 2) {
+      const gap = tip.top - document.querySelector("#deck-count").getBoundingClientRect().bottom;
+      if (gap < 6 || gap > 12) return false;
+    }
+    if (number === 24 && document.documentElement.classList.contains("tutorial-results")
+        && document.querySelector("#practice-summary-title").getBoundingClientRect().top - tip.bottom < 8) return false;
     return !overlap && footer.top >= tip.top && footer.bottom <= tip.bottom && tip.top >= 0 && tip.bottom <= innerHeight + 1;
-  }, null, { timeout: 3000 });
+  }, number, { timeout: 3000 });
   const geometry = await page.evaluate(() => {
     const tooltip = document.querySelector(".tutorial-tooltip");
     const rect = tooltip.getBoundingClientRect();
@@ -98,7 +104,7 @@ async function tip(page, number, { introEnd = false } = {}) {
       hintBelowNext: hint.top >= button.bottom && hint.bottom <= rect.bottom,
       countGap: rect.top - count.bottom,
       aboveCard: rect.bottom <= card.top - 8 && Math.abs(rect.right - card.right) <= 20,
-      aboveSummary: rect.bottom <= summaryTitle.top - 8,
+      summaryGap: summaryTitle.top - rect.bottom,
       lookupLayout: document.documentElement.classList.contains("tutorial-lookup"),
       resultsLayout: document.documentElement.classList.contains("tutorial-results"),
       menuCovered: [...document.querySelectorAll("#deck-action-menu button")].some(element => {
@@ -123,7 +129,7 @@ async function tip(page, number, { introEnd = false } = {}) {
   }
   if (number === 2) assert.ok(geometry.countGap >= 6 && geometry.countGap <= 12, "Deck-count tip sits just below its text");
   if (number === 21 && geometry.lookupLayout) assert.equal(geometry.aboveCard, true, "Lookup tip stays above the whole card, aligned right");
-  if (number === 24 && geometry.resultsLayout) assert.equal(geometry.aboveSummary, true, "Results tip stays above Session complete");
+  if (number === 24 && geometry.resultsLayout) assert.ok(geometry.summaryGap >= 8, `Results tip stays above Session complete (gap ${geometry.summaryGap}px)`);
   if (number === 1 || number === 25) assert.equal(geometry.welcomeCentered, true);
   else assert.equal(geometry.welcomeCentered, false, "Only welcome and final messages are centered");
   if (number >= 10 && number <= 12) assert.equal(geometry.menuCovered, false, "All deck menu labels remain uncovered");
@@ -287,12 +293,14 @@ test("touch grades both directions and sweeps hidden translations in the results
     assert.equal(await card.evaluate((node, animation) => node.classList.contains(animation), animation), true);
     if (index === 0) {
       const transforms = await card.evaluate(node => node.getAnimations()[0].effect.getKeyframes().map(frame => frame.transform));
+      assert.match(transforms[1], /scale\(0\.5\).*scaleY\(1\.42\)/);
       assert.match(transforms.at(-1), /rotateY\(1turn\)|rotateY\(360deg\)/);
       assert.match(transforms.at(-1), /scaleY\(1\.55\)/);
     } else if (index === 1) {
       const offset = node => new DOMMatrix(getComputedStyle(node).transform).m42;
       assert.equal(await card.evaluate(offset), 120);
       await page.waitForFunction(() => flashcard.classList.contains("is-miss-exit"));
+      await page.waitForFunction(() => new DOMMatrix(getComputedStyle(flashcard).transform).m41 < -10);
       assert.equal(await card.evaluate(offset), 120);
     }
     if (index < 4) await page.waitForFunction(index => practiceIndex === index + 1, index);
@@ -342,6 +350,58 @@ test("touch grades both directions and sweeps hidden translations in the results
     ["practice-screen", [1, 0], false],
     ["home-screen", [0, 1], true],
   ]);
+});
+
+test("an oversized card scrolls inside a pinned mobile layout and still grades from the frame", { skip: !chromium }, async t => {
+  const saved = {
+    ...savedCard,
+    meanings: Array.from({ length: 12 }, (_, index) => `Meaning ${index + 1} of this card`),
+    examples: Array.from({ length: 12 }, () => ({ romaji: "neko wa genki desu", hiragana: "ねこはげんきです", english: "The cat is doing well." })),
+  };
+  const page = await session(t, { language: "en", seen: true, saved, mobile: true });
+  page.setDefaultTimeout(6000);
+  await page.setViewportSize({ width: 390, height: 510 });
+  const cdp = await page.context().newCDPSession(page);
+  const card = page.locator("#flashcard");
+  const progress = page.locator(".progress-line");
+  await page.locator("#start-button").tap();
+  await card.waitFor({ state: "visible" });
+  const lineBefore = await progress.boundingBox();
+  assert.ok(Math.abs(510 - lineBefore.y - 1 - 38) < 3, "The progress rail is about 1 cm above the bottom");
+  await card.tap({ position: { x: 9, y: 30 } });
+  const scroller = page.locator("#flashcard-back .flashcard-scroll.is-scrollable");
+  await scroller.waitFor({ state: "visible" });
+
+  const cardBounds = await card.boundingBox();
+  const upper = await page.locator("#correctly-guessed-button").boundingBox();
+  const lower = await page.locator("#remember-later-button").boundingBox();
+  assert.ok(upper.y >= 0 && upper.y + upper.height < cardBounds.y);
+  assert.ok(cardBounds.y + cardBounds.height < lower.y && lower.y + lower.height < lineBefore.y);
+  assert.deepEqual(await progress.boundingBox(), lineBefore);
+
+  const content = await scroller.boundingBox();
+  const x = Math.round(content.x + content.width / 2);
+  const y = Math.round(content.y + content.height - 8);
+  await touchTrail(cdp, [0, 40, 75, 110].map(distance => ({ x, y: y - distance })));
+  await page.waitForFunction(() => document.querySelector("#flashcard-back .flashcard-scroll").scrollTop > 0);
+  assert.equal(await page.evaluate(() => attemptGrades[0]), null);
+  assert.deepEqual(await progress.boundingBox(), lineBefore);
+
+  const frameX = Math.round(cardBounds.x + 9);
+  const frameY = Math.round(cardBounds.y + cardBounds.height / 2);
+  await touchTrail(cdp, [0, 40, 80, 120].map(distance => ({ x: frameX, y: frameY - distance })));
+  await page.waitForFunction(() => attemptGrades[0] === "correct" && practiceIndex === 1);
+  assert.equal(await scroller.evaluate(node => node.scrollTop), 0);
+
+  await page.setViewportSize({ width: 390, height: 420 });
+  await card.press("Space");
+  await page.waitForFunction(() => practicePhase === "revealed");
+  await card.press("PageDown");
+  assert.ok(await scroller.evaluate(node => node.scrollTop > 0));
+  const smallerLine = await progress.boundingBox();
+  const smallerZone = await page.locator("#remember-later-button").boundingBox();
+  assert.ok(smallerZone.y + smallerZone.height < smallerLine.y);
+  assert.ok(Math.abs(420 - smallerLine.y - 1 - 38) < 3);
 });
 
 async function learningSession(page, { touch = false, grades = ["correct", "incorrect", "correct", "incorrect", "correct"], finish = true, direction = "japanese", stopAtFirstFeedback = false, stopAtRest = false, reviewFirstCard = false } = {}) {
