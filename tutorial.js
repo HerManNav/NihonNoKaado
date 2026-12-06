@@ -79,7 +79,7 @@
     { target: "#summary-failed-cards", placement: "above-summary", title: ["Your results", "Tus resultados"],
       body: ["Failed cards appear here so you know what to practise next.", "Aquí aparecen las tarjetas falladas para que sepas qué repasar."] },
     { centered: true, title: ["Keep learning!", "¡Sigue aprendiendo!"],
-      body: ["⚙ Replay this tutorial in Settings → Tutorial. Your example cards are saved. Click Back to main whenever you're ready.", "⚙ Repite este tutorial en Ajustes → Tutorial. Tus tarjetas de ejemplo están guardadas. Pulsa Volver al inicio cuando quieras."] },
+      body: ["⚙ Replay this tutorial in Settings → Tutorial. Your example cards are saved. Use the button below your results to return Home.", "⚙ Repite este tutorial en Ajustes → Tutorial. Tus tarjetas de ejemplo están guardadas. Usa el botón debajo de los resultados para volver al inicio."] },
   ];
 
   const overlay = document.createElement("div");
@@ -564,8 +564,8 @@
     render();
   }
 
-  function finish() {
-    const keepResults = !skipped && part === 2 && practiceStarted && practicePhase === "summary";
+  function finish(exitPractice = false) {
+    const keepResults = !exitPractice && !skipped && part === 2 && practiceStarted && practicePhase === "summary";
     active = false;
     passive = false;
     sessionControls.hidden = true;
@@ -640,7 +640,7 @@
     get session() { return active && !skipped && index === 16 && samples ? { cards: samples } : null; },
     onPracticeStart, onPracticeCard, onPracticeReveal, beforePracticeAdvance,
     onPracticeSummary() { if (active && !skipped && practiceStarted) showPracticeTip(23); },
-    start, startLearning: () => start(true), skip,
+    start, startLearning: () => start(true), skip, exitPractice: () => finish(true),
   };
 
   // Keep only the explained controls interactive. Inert also removes background controls from keyboard and assistive navigation.
@@ -673,7 +673,10 @@
   document.addEventListener("keydown", event => {
     if (!active) return;
     if (event.key === "Escape") {
-      event.preventDefault(); event.stopImmediatePropagation(); skip(); return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) window.JapaneseCardsHandleBack();
+      return;
     }
     if (passive) return;
     if (event.code === "Space" || event.key === " " || event.key === "Spacebar") {

@@ -14,7 +14,7 @@ Grade commit checks session position, phase, direction, and existing grade. Navi
 
 The card and drop zones are centered in the space above the progress rail. The rail stays about 2 cm above the viewport bottom, with clearance for the device safe area. It tracks completed, current, and review positions. Only shown dots can be selected. The card uses its standard size for short content and grows to fit longer prompts or answers, up to the available space between the drop zones. A vertical scrollbar appears only when the visible face exceeds that limit. Drag the bar or use its keyboard controls to scroll the content. Drag the card to grade it. The card passes in front of the progress rail when they overlap.
 
-A full-screen card spins and settles before the summary fades in with a long vibration on devices that support it. Summary counts attempts and lists every miss, including repeated words. Translations start blurred and toggle with each row activation. On touchscreens a finger sweep toggles each contacted row once per gesture. The list scrolls if results exceed available space. Learning history is local per deck and direction. See [data and storage](data-storage.md).
+A full-screen card spins and settles before the summary fades in with a long vibration on devices that support it. Summary counts attempts and lists every miss, including repeated words. Translations start blurred and toggle with each row activation. On touchscreens a finger sweep toggles each contacted row once per gesture. The list scrolls if results exceed available space. The button below the results chooses one of ten labels at random and returns to Home. Learning history is local per deck and direction. See [data and storage](data-storage.md).
 
 ## Guided first session
 
@@ -22,7 +22,7 @@ The optional ten-tip learning part of the [tutorial](navigation-language.md#firs
 
 Optional `JapaneseCardsTutorial` hooks notify the guide after session start, card rendering, flip completion, and summary rendering. `beforePracticeAdvance` can hold the first post-instruction correct/incorrect result until its tooltip is dismissed. The actual grade is already committed once, and resuming only advances; it does not commit another grade. Skipping drops the held callback and normal navigation cancels timers. Later repeats of either grade type show no tooltip. The second revealed card's example uses the ordinary word-translation popup.
 
-Tutorial instruction review does not alter the current card or attempt grades. Finishing the final tutorial tip leaves the summary and its Back to main button active. The guided session's saved cards and real learning history remain available for future sessions.
+Tutorial instruction review does not alter the current card or attempt grades. Finishing the final tutorial tip leaves the summary and its return button active. The guided session's saved cards and real learning history remain available for future sessions.
 
 While a tutorial tooltip is visible, Space advances it or performs its required action, including reveal and correct grading. Its key release is consumed to prevent a second native button activation after focus moves. In free-practice intervals, ordinary practice Space behavior resumes. The example tip sits above/right of the complete card; the results tip sits above Session complete.
 

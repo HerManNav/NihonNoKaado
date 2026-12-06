@@ -137,6 +137,7 @@ const correctDropZone = document.querySelector("#correctly-guessed-button");
 const laterDropZone = document.querySelector("#remember-later-button");
 const practiceFinale = document.querySelector("#practice-finale");
 const practiceSummary = document.querySelector("#practice-summary");
+const summaryBackButton = document.querySelector("#summary-back-button");
 const summaryCorrect = document.querySelector("#summary-correct");
 const summaryTranslationHint = document.querySelector("#summary-translation-hint");
 const summaryMissedList = document.querySelector("#summary-missed-list");
@@ -201,6 +202,8 @@ let sessionDeckId = null;
 let sessionDirection = "japanese";
 let practiceAdvanceTimer = null;
 let practiceMenuFade = null;
+let practiceHistoryActive = false;
+let closingPracticeHistory = false;
 let flipUnlockTimer = null;
 let flipGeneration = 0;
 let practiceAdvanceGeneration = 0;
@@ -1013,8 +1016,9 @@ function showScreen(name, onShown = () => {}) {
     practiceMenuFade = null;
     screens.practice.inert = false;
   }
-  if (name !== "practice") cancelPracticeTimers();
   if (name !== "practice") {
+    clearPracticeHistory();
+    cancelPracticeTimers();
     wordPopupBlocksCardAdvance = false;
     hideWordTranslationPopup();
   }
@@ -1051,12 +1055,40 @@ function returnFromDeckFeature() {
   showScreen(deckFeatureReturnScreen);
 }
 
+function markPracticeHistory() {
+  const history = window.history;
+  if (!history?.pushState || window.Capacitor?.isNativePlatform?.()) return;
+  if (!history.state?.japaneseCardsPractice) {
+    history.pushState({ ...history.state, japaneseCardsPractice: true }, "");
+  }
+  practiceHistoryActive = true;
+}
+
+function clearPracticeHistory() {
+  if (!practiceHistoryActive) return;
+  practiceHistoryActive = false;
+  if (window.history.state?.japaneseCardsPractice) {
+    closingPracticeHistory = true;
+    window.history.back();
+  }
+}
+
+window.addEventListener("popstate", (event) => {
+  if (closingPracticeHistory) {
+    closingPracticeHistory = false;
+  } else if (practiceHistoryActive && !event.state?.japaneseCardsPractice) {
+    window.JapaneseCardsHandleBack();
+  }
+  if (practiceHistoryActive) markPracticeHistory();
+});
+
 // Called by Android's system Back gesture. Return false only at the root so
 // Android can apply its normal behavior; all in-app screens use their existing
 // cancellation paths, including their loading and form guards.
 window.JapaneseCardsHandleBack = function handleSystemBack() {
-  if (resetInProgress) return true;
-  if (window.JapaneseCardsTutorial?.active) { window.JapaneseCardsTutorial.skip(); return true; }
+  if (resetInProgress || practiceMenuFade) return true;
+  const tutorial = window.JapaneseCardsTutorial;
+  if (tutorial?.active && screens.practice.hidden) { tutorial.skip(); return true; }
   if (overwriteDialog.open) { overwriteDialog.close("cancel"); return true; }
   const language = window.JapaneseCardsLanguageNavigation;
   if (language?.isSelectorVisible()) return language.backFromSelector();
@@ -1083,7 +1115,13 @@ window.JapaneseCardsHandleBack = function handleSystemBack() {
     returnFromDeckFeature();
     return true;
   }
-  if (!screens.settings.hidden || !screens.export.hidden || !screens.practice.hidden || !screens.deck.hidden || !screens.defaults.hidden || !screens.clear.hidden) {
+  if (!screens.practice.hidden) {
+    if (practicePhase !== "summary" && !window.confirm("End this session and return to the main menu?")) return true;
+    if (tutorial?.active) tutorial.exitPractice();
+    else showScreen("home");
+    return true;
+  }
+  if (!screens.settings.hidden || !screens.export.hidden || !screens.deck.hidden || !screens.defaults.hidden || !screens.clear.hidden) {
     showScreen("home");
     return true;
   }
@@ -1519,6 +1557,7 @@ function startPractice() {
   answerRevealed = false;
   practicePhase = "guessing";
   attemptGrades = Array.from({ length: practiceTarget }, () => null);
+  markPracticeHistory();
   showScreen("practice");
   window.JapaneseCardsTutorial?.onPracticeStart?.();
   renderPracticeCard();
@@ -1886,6 +1925,14 @@ function finishPracticeAdvance(entranceAnimation = "is-swipe-enter-from-right") 
   renderPracticeCard(entranceAnimation, true);
 }
 
+function pickPracticeFinishLabel() {
+  const labels = [
+    "Let's go!", "So good!", "Tasty!", "Dance dance dance!", "Nothing will stop me! 💪",
+    "Look at me go!", "On a roll!", "That felt good!", "Keep it rolling!", "More, please!",
+  ];
+  return labels[Math.floor(Math.random() * labels.length)];
+}
+
 function renderPracticeSummary() {
   cancelPracticeTimers();
   wordPopupBlocksCardAdvance = false;
@@ -1893,6 +1940,7 @@ function renderPracticeSummary() {
   practicePhase = "summary";
   const correct = attemptGrades.filter((grade) => grade === "correct").length;
   summaryCorrect.textContent = `${correct} / ${practiceTarget} correct`;
+  summaryBackButton.textContent = pickPracticeFinishLabel();
   summaryMissedList.replaceChildren();
   const missed = attemptGrades.flatMap((grade, index) => grade === "incorrect" ? [{ entry: practiceDeck[index], index }] : []);
   summaryTranslationHint.hidden = missed.length === 0;
@@ -2953,10 +3001,15 @@ summaryMissedList.addEventListener("touchstart", startSummaryTouch, { passive: t
 summaryMissedList.addEventListener("touchmove", moveSummaryTouch, { passive: true });
 summaryMissedList.addEventListener("touchend", endSummaryTouch);
 summaryMissedList.addEventListener("touchcancel", () => { summaryTouch = null; });
-document.querySelector("#summary-back-button").addEventListener("click", () => showScreen("home"));
+summaryBackButton.addEventListener("click", () => showScreen("home"));
 
 document.addEventListener("keydown", (event) => {
   if (screens.practice.hidden || practiceMenuFade) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    if (!event.repeat) window.JapaneseCardsHandleBack();
+    return;
+  }
   const target = event.target;
   const interactive = target instanceof Element && target.closest("button, input, textarea, select, a, [contenteditable='true']");
   if ((event.key === "ArrowUp" || event.key === "ArrowDown") && practicePhase === "revealed"

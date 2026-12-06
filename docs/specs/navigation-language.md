@@ -13,7 +13,7 @@
 
 ## Back priority
 
-An active tutorial consumes `JapaneseCardsHandleBack` first and shows the skip/replay reminder. Otherwise Back dismisses overwrite dialog, language selector, word popup, and open deck menu before screen navigation. It cancels default-load confirmation when not loading; exits forms through their cancellation path; blocks export navigation while saving; returns About to Settings; returns deck features to their caller; returns practice/deck/settings to Home. At the root it returns false so Android can perform its normal Back behavior.
+Outside practice, an active tutorial consumes `JapaneseCardsHandleBack` first and shows the skip/replay reminder. Otherwise Back dismisses the overwrite dialog, language selector, word popup, and open deck menu before screen navigation. It cancels default-load confirmation when idle, exits forms through their cancellation path, blocks export navigation while saving, returns About to Settings, and returns deck features to their caller. In practice, browser Back, Android Back, and Escape ask before ending an unfinished session. Cancelling leaves the current card and grades in place. A completed session can return directly to Home. Web practice uses a same-page history entry and clears it on exit. At the root the handler returns false so Android can perform its normal Back behavior.
 
 ## First-use tutorial
 

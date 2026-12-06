@@ -100,6 +100,7 @@ function makeHarness() {
     wordPopupBlocksCardAdvance: false,
     hideWordTranslationPopup() {},
     summaryCorrect: new FakeElement(),
+    summaryBackButton: new FakeElement(),
     summaryMissedList: new FakeElement(),
     summaryTranslationHint: new FakeElement(),
     practiceSummary: new FakeElement(),
@@ -122,7 +123,7 @@ function makeHarness() {
     "flashcardGradeThreshold", "flashcardReleaseSpeed", "commitCurrentGrade", "gradePracticeCard", "setGradeZonesEnabled",
     "schedulePracticeAdvance", "prefersReducedPracticeMotion", "transitionFlashcardSwipe", "navigateWithFlashcardSwipe",
     "advanceReview", "finishPracticeAdvance", "cancelPracticeTimers", "handleFlashcardAction", "handlePracticeGradeAction",
-    "renderPracticeSummary", "loadLearningStore", "saveLearningStore", "learningWeightFromStore", "commitLearning",
+    "renderPracticeSummary", "pickPracticeFinishLabel", "loadLearningStore", "saveLearningStore", "learningWeightFromStore", "commitLearning",
     "migrateLearningKey",
   ].forEach((name) => vm.runInContext(functionSource(name), context));
   context.commitLearning = (_card, grade) => { context.lastCommit = { grade, deckId: context.sessionDeckId, direction: context.sessionDirection }; };
@@ -132,6 +133,17 @@ function makeHarness() {
 function pointer(context, type, x, y, target = {}, timeStamp = 0) {
   return { pointerId: 1, pointerType: type, clientX: x, clientY: y, timeStamp, target, isPrimary: true, button: 0, cancelable: true, preventDefault() {} };
 }
+
+test("the session finish button can choose any of ten distinct labels", () => {
+  const { context } = makeHarness();
+  const labels = vm.runInContext(`Array.from({ length: 10 }, (_, index) => {
+    Math.random = () => (index + .5) / 10;
+    return pickPracticeFinishLabel();
+  })`, context);
+  assert.equal(new Set(labels).size, 10);
+  assert.equal(labels[0], "Let's go!");
+  assert.ok(labels.includes("Nothing will stop me! 💪"));
+});
 
 test("a left swipe on the current revealed card does not grade or advance", () => {
   const { context, flashcard } = makeHarness();

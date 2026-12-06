@@ -339,6 +339,7 @@ test("touch grades both directions and sweeps hidden translations in the results
   assert.equal(await page.locator("#practice-summary").isVisible(), false);
   await page.locator("#practice-summary").waitFor({ state: "visible" });
   assert.deepEqual(await page.evaluate(() => window.practiceVibrations), [[170, 100, 55], 65, 65, 65, [170, 100, 55], 180]);
+  assert.notEqual(await page.locator("#summary-back-button").textContent(), "Back to main");
 
   const list = page.locator("#summary-missed-list");
   const rows = list.locator(".summary-translation-toggle");
@@ -376,10 +377,57 @@ test("touch grades both directions and sweeps hidden translations in the results
   });
   await page.locator("#summary-back-button").click();
   await page.locator("#home-screen").waitFor({ state: "visible" });
+  await page.waitForFunction(() => !history.state?.japaneseCardsPractice);
   assert.deepEqual(await page.evaluate(() => window.menuFades), [
     ["practice-screen", [1, 0], false],
     ["home-screen", [0, 1], true],
   ]);
+});
+
+test("browser Back and Escape ask before ending a practice session", { skip: !chromium }, async t => {
+  const page = await session(t, { language: "en", seen: true, saved: true });
+  const card = page.locator("#flashcard");
+  await page.locator("#start-button").click();
+  await card.click();
+  await page.locator("#correctly-guessed-button").click();
+  await page.waitForFunction(() => practiceIndex === 1 && practicePhase === "guessing");
+  await card.click();
+  await page.waitForFunction(() => practicePhase === "revealed");
+
+  const browserPrompt = page.waitForEvent("dialog");
+  const back = page.goBack();
+  const cancel = await browserPrompt;
+  assert.equal(cancel.type(), "confirm");
+  assert.equal(cancel.message(), "End this session and return to the main menu?");
+  await cancel.dismiss();
+  await back;
+  await page.waitForFunction(() => history.state?.japaneseCardsPractice);
+  assert.equal(await page.evaluate(() => !screens.practice.hidden && practicePhase === "revealed" && practiceIndex === 1), true);
+  assert.equal(await page.evaluate(() => attemptGrades[0]), "correct");
+
+  const keyboardPrompt = page.waitForEvent("dialog");
+  const escape = page.keyboard.press("Escape");
+  const confirm = await keyboardPrompt;
+  assert.equal(confirm.message(), cancel.message());
+  await confirm.accept();
+  await escape;
+  await page.locator("#home-screen").waitFor({ state: "visible" });
+  await page.waitForFunction(() => !history.state?.japaneseCardsPractice);
+});
+
+test("the mobile PWA also confirms a browser Back from practice", { skip: !chromium }, async t => {
+  const page = await session(t, { language: "en", seen: true, saved: true, mobile: true });
+  await page.goto(`${origin}/android-pwa/index.html`);
+  const app = page.frameLocator("iframe");
+  await app.locator("#start-button").tap();
+  await app.locator("#flashcard").waitFor({ state: "visible" });
+  const prompt = page.waitForEvent("dialog");
+  const back = page.evaluate(() => history.back());
+  const confirm = await prompt;
+  assert.equal(confirm.message(), "End this session and return to the main menu?");
+  await confirm.accept();
+  await back;
+  await app.locator("#home-screen").waitFor({ state: "visible" });
 });
 
 test("the progress rail is pinned and overflowing cards scroll only through the vertical scrollbar", { skip: !chromium }, async t => {

@@ -124,6 +124,7 @@ function makeSession({ realLookup = false, fetchLookup = false, savedCards = nul
     setTimeout: () => 1,
     clearTimeout() {},
     addEventListener() {},
+    confirm: () => true,
   };
   const persistedValues = new Map();
   if (savedCards) persistedValues.set("japanese-cards.deck.v1", JSON.stringify(savedCards));
@@ -196,6 +197,23 @@ test("system back dismisses an open word popup before leaving practice", () => {
   assert.equal(vm.runInContext('screens.practice.hidden', context), false);
   assert.equal(window.JapaneseCardsHandleBack(), true);
   assert.equal(vm.runInContext('screens.home.hidden', context), false);
+});
+
+test("system back asks before leaving an active practice session", () => {
+  const { context, window } = makeSession();
+  let confirmed = false;
+  const prompts = [];
+  window.confirm = message => {
+    prompts.push(message);
+    return confirmed;
+  };
+  vm.runInContext('showScreen("practice")', context);
+  assert.equal(window.JapaneseCardsHandleBack(), true);
+  assert.deepEqual(prompts, ["End this session and return to the main menu?"]);
+  assert.equal(vm.runInContext('!screens.practice.hidden && practicePhase === "revealed"', context), true);
+  confirmed = true;
+  assert.equal(window.JapaneseCardsHandleBack(), true);
+  assert.equal(vm.runInContext("screens.home.hidden", context), false);
 });
 
 test("a revealed card preserves romaji spacing and makes each word a separate target", () => {
