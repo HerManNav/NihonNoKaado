@@ -120,6 +120,7 @@ function renderAddDeckMatches() {
   document.querySelector("#add-deck-search").hidden = editingCardIndex !== null;
 }
 const flashcard = document.querySelector("#flashcard");
+const flashcardFrame = flashcard.parentElement;
 const flashcardInner = flashcard.querySelector(".flashcard-inner");
 const flashcardScrollAreas = flashcard.querySelectorAll(".flashcard-scroll");
 const flashcardScrollbar = document.querySelector("#flashcard-scrollbar");
@@ -1572,7 +1573,7 @@ function renderPracticeCard(entranceAnimation = "", focusCard = false) {
   flashcard.disabled = practicePhase === "flipping" || practicePhase === "exiting";
   advancingPractice = flashcard.disabled;
   flashcard.setAttribute("aria-expanded", String(showFullCard));
-  updateFlashcardScrollbar();
+  updateFlashcardLayout();
   progressLabel.textContent = `${practiceIndex} of ${practiceTarget} completed`;
   renderSessionProgress();
   if (focusCard) flashcard.focus({ preventScroll: true });
@@ -1730,6 +1731,7 @@ function revealAnswer() {
   flashcard.classList.add("is-flipped");
   flashcard.disabled = true;
   advancingPractice = true;
+  updateFlashcardLayout();
   flashcard.classList.remove("is-denied-jitter");
   if (!swipeRevealHint.classList.contains("is-hidden")) {
     swipeRevealHint.classList.remove("is-attention");
@@ -1763,7 +1765,6 @@ function finishFlip(generation) {
   const entry = practiceDeck[practiceIndex];
   practiceAnnouncement.textContent = sessionDirection === "english" ? entry?.card?.japanese : entry?.meanings?.join("; ");
   setGradeZonesEnabled(reviewIndex === null);
-  updateFlashcardScrollbar();
   renderSessionProgress();
   window.JapaneseCardsTutorial?.onPracticeReveal?.(practiceIndex);
 }
@@ -1995,9 +1996,10 @@ function currentFlashcardScrollArea() {
   return flashcardScrollAreas[flashcard.classList.contains("is-flipped") ? 1 : 0];
 }
 
-function updateFlashcardScrollbar() {
+function updateFlashcardLayout() {
   const area = currentFlashcardScrollArea();
   if (!area) return;
+  flashcardFrame.style.setProperty("--card-copy-height", `${area.firstElementChild.offsetHeight}px`);
   const visibleHeight = area.clientHeight;
   const scrollLimit = area.scrollHeight - visibleHeight;
   flashcardScrollbar.hidden = visibleHeight === 0 || scrollLimit <= 1;
@@ -2905,7 +2907,7 @@ flashcardScrollbar.addEventListener("input", () => {
   currentFlashcardScrollArea().scrollTop = Number(flashcardScrollbar.value);
 });
 if (typeof ResizeObserver === "function") {
-  const overflowObserver = new ResizeObserver(updateFlashcardScrollbar);
+  const overflowObserver = new ResizeObserver(updateFlashcardLayout);
   flashcardScrollAreas.forEach(area => {
     overflowObserver.observe(area);
     overflowObserver.observe(area.firstElementChild);

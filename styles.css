@@ -156,7 +156,16 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .tutorial-active.tutorial-lookup .practice-content { padding-top: min(calc(var(--tutorial-tip-height, 180px) / 2), 14dvh); }
 .deck-credit { max-width: 360px; margin: 8px auto 0; font-size: 11px; line-height: 1.45; text-align: center; }
 .practice-card-stage { display: flex; flex: 1; flex-direction: column; justify-content: center; width: 100%; min-height: 0; gap: clamp(8px, 2dvh, 18px); }
-.practice-card-frame { --card-pad-y: clamp(16px, 4.2dvh, 38px); position: relative; flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.practice-card-frame {
+  --card-pad-y: clamp(16px, 4.2dvh, 38px);
+  position: relative;
+  z-index: 3;
+  flex: 0 1 auto;
+  height: max(clamp(250px, 42dvh, 356px), calc(var(--card-copy-height, 0px) + var(--card-pad-y) + var(--card-pad-y) + 2px));
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
 .flashcard { position: relative; z-index: 1; isolation: isolate; perspective: 1100px; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 18px; background: transparent; box-shadow: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); text-align: center; color: inherit; overflow: visible; touch-action: none; -webkit-tap-highlight-color: transparent; }
 .flashcard:focus:not(:focus-visible) { outline: none; }
 .flashcard:focus-visible { outline: 3px solid #797d6450; outline-offset: 3px; }
@@ -248,8 +257,8 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 @keyframes miss-pulse { 0%, 100% { background-color: #f3d9d4; } 42% { background-color: #fbeeea; } }
 @keyframes correct-spin {
   0% { opacity: 1; transform: perspective(860px) translateY(var(--drag-y, 0px)) rotateY(0turn) scaleY(1); }
-  56% { opacity: .84; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 32px)) rotateY(.56turn) scaleY(1.34); }
-  100% { opacity: 0; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 84px)) rotateY(1turn) scaleY(1.55); }
+  56% { opacity: .84; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 32px)) rotateY(1.12turn) scaleY(1.34); }
+  100% { opacity: 0; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 84px)) rotateY(2turn) scaleY(1.55); }
 }
 @keyframes drop-zone-guide { 28%, 48% { background: var(--zone-active); border-color: var(--zone-text); } }
 @keyframes finale-spin {

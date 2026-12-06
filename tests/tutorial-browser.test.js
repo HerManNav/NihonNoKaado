@@ -250,11 +250,15 @@ async function gradeCard(page, grade) {
   await page.mouse.up();
 }
 
-async function touchTrail(cdp, points) {
+async function touchTrail(cdp, points, beforeRelease) {
   for (const [index, point] of points.entries()) {
     await cdp.send("Input.dispatchTouchEvent", { type: index === 0 ? "touchStart" : "touchMove", touchPoints: [point] });
   }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  try {
+    await beforeRelease?.();
+  } finally {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
 }
 
 test("touch grades both directions and sweeps hidden translations in the results", { skip: !chromium }, async t => {
@@ -285,24 +289,31 @@ test("touch grades both directions and sweeps hidden translations in the results
     const bounds = await card.boundingBox();
     const x = Math.round(bounds.x + 24);
     const y = Math.round(bounds.y + bounds.height / 2);
-    const direction = grade === "correct" ? -1 : 1;
-    await touchTrail(cdp, [0, 40, 80, 120].map(distance => ({ x, y: y + direction * distance })));
+    if (index === 0) assert.ok(Math.abs(bounds.height - 844 * .42) < 2, "A short card stays at its standard height");
+    const rail = index === 1 ? await page.locator(".progress-line").boundingBox() : null;
+    const releaseY = rail ? Math.round(rail.y + rail.height / 2) : y + (grade === "correct" ? -120 : 120);
+    await touchTrail(cdp, [0, 1 / 3, 2 / 3, 1].map(distance => ({ x, y: Math.round(y + (releaseY - y) * distance) })),
+      rail ? () => page.waitForFunction(({ x, y }) => document.elementFromPoint(x, y)?.closest("#flashcard"), { x, y: releaseY }) : undefined);
     await page.waitForFunction(index => attemptGrades[index] !== null, index);
     assert.equal(await page.evaluate(index => attemptGrades[index], index), grade);
     const animation = grade === "correct" ? "is-correct-exit" : "is-confirming-miss";
     assert.equal(await card.evaluate((node, animation) => node.classList.contains(animation), animation), true);
     if (index === 0) {
-      const transforms = await card.evaluate(node => node.getAnimations()[0].effect.getKeyframes().map(frame => frame.transform));
-      assert.match(transforms[1], /rotateY\(0\.56turn\)|rotateY\(201\.6deg\)/);
-      assert.match(transforms.at(-1), /rotateY\(1turn\)|rotateY\(360deg\)/);
+      const { duration, transforms } = await card.evaluate(node => {
+        const effect = node.getAnimations()[0].effect;
+        return { duration: effect.getTiming().duration, transforms: effect.getKeyframes().map(frame => frame.transform) };
+      });
+      assert.equal(duration, 390);
+      assert.match(transforms[1], /rotateY\(1\.12turn\)|rotateY\(403\.2deg\)/);
+      assert.match(transforms.at(-1), /rotateY\(2turn\)|rotateY\(720deg\)/);
       assert.match(transforms.at(-1), /scaleY\(1\.55\)/);
       assert.equal(transforms.some(transform => /\bscale\(/.test(transform)), false);
     } else if (index === 1) {
       const offset = node => new DOMMatrix(getComputedStyle(node).transform).m42;
-      assert.equal(await card.evaluate(offset), 120);
+      assert.equal(await card.evaluate(offset), releaseY - y);
       await page.waitForFunction(() => flashcard.classList.contains("is-miss-exit"));
       await page.waitForFunction(() => new DOMMatrix(getComputedStyle(flashcard).transform).m41 < -10);
-      assert.equal(await card.evaluate(offset), 120);
+      assert.equal(await card.evaluate(offset), releaseY - y);
     }
     if (index < 4) await page.waitForFunction(index => practiceIndex === index + 1, index);
   }
@@ -409,10 +420,14 @@ test("the progress rail is pinned and overflowing cards scroll only through the 
   assert.equal(await scroller.evaluate(node => node.scrollTop), 0);
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => innerHeight === 844 && Math.abs(flashcard.offsetHeight - 844 * .42) < 2);
+  const promptHeight = (await card.boundingBox()).height;
   await card.press("Space");
   await page.waitForFunction(() => practicePhase === "revealed");
+  await page.waitForFunction(height => flashcard.offsetHeight > height, promptHeight);
   await scrollbar.waitFor({ state: "hidden" });
   assert.ok(await scroller.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "The longer answer fits when space is available");
+  assert.ok((await card.boundingBox()).height > promptHeight, "Only the longer answer needs the extra height");
   const largerLine = await progress.boundingBox();
   assert.ok(Math.abs(844 - largerLine.y - 1 - 76) < 3);
 });
