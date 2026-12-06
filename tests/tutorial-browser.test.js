@@ -505,7 +505,7 @@ test("the progress rail is pinned and overflowing cards scroll only through the 
   assert.ok(Math.abs(844 - largerLine.y - 1 - 76) < 3);
 });
 
-async function learningSession(page, { touch = false, grades = ["correct", "incorrect", "correct", "incorrect", "correct"], finish = true, direction = "japanese", stopAtFirstFeedback = false, stopAtRest = false, reviewFirstCard = false } = {}) {
+async function learningSession(page, { touch = false, grades = ["correct", "incorrect", "correct", "incorrect", "correct"], finish = true, direction = "japanese", stopAtFirstFeedback = false, stopAtRest = false, reviewFirstCard = false, onResults } = {}) {
   if (await page.locator("#tutorial-counter").textContent() === "15/15") await next(page, 16);
   else await tip(page, 16);
   assert.equal(await page.locator("#practice-direction-controls label").isVisible(), true);
@@ -573,6 +573,7 @@ async function learningSession(page, { touch = false, grades = ["correct", "inco
   assert.equal(await page.locator("#summary-failed-cards").isVisible(), true);
   assert.equal(await page.evaluate(() => attemptGrades.filter(Boolean).length), 5);
   assert.equal(await page.locator("#summary-missed-list li[data-attempt-index]").count(), grades.filter(grade => grade === "incorrect").length);
+  await onResults?.();
   await next(page, 25);
   if (finish) {
     await page.locator("#tutorial-next").click();
@@ -649,7 +650,26 @@ test("Spanish touch workflow keeps tooltips in view and preserves saved cards", 
   assert.equal(await page.locator(".deck-entry-meaning").inputValue(), "agua");
   assert.match(await page.locator("#tutorial-message").textContent(), /Pulsa/);
   await deckTools(page);
-  await learningSession(page, { touch: true, direction: "english", grades: ["incorrect", "correct", "incorrect", "correct", "incorrect"] });
+  await learningSession(page, {
+    touch: true,
+    direction: "english",
+    grades: ["incorrect", "correct", "incorrect", "correct", "incorrect"],
+    async onResults() {
+      const screen = page.locator("#practice-screen");
+      // Reproduce a late padding change while the tutorial still highlights the results.
+      await screen.evaluate(element => { element.style.paddingTop = "16px"; });
+      try {
+        await tip(page, 24);
+        await page.waitForFunction(() => {
+          const results = document.querySelector("#summary-failed-cards").getBoundingClientRect();
+          const outline = document.querySelector(".tutorial-spotlight").getBoundingClientRect();
+          return Math.abs(outline.top - (results.top - 6)) < 1;
+        }, null, { timeout: 3000 });
+      } finally {
+        await screen.evaluate(element => { element.style.removeProperty("padding-top"); });
+      }
+    },
+  });
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), deckKey);
   assert.equal(saved.length, 7);
   assert.equal(saved[0].japanese, JSON.parse(before)[0].japanese);

@@ -739,6 +739,8 @@
     layoutObserver.observe(select("#word-list"));
     layoutObserver.observe(tooltip);
     layoutObserver.observe(select("#word-translation-popup"));
+    // The results can shift when practice padding settles without changing the tooltip's size.
+    layoutObserver.observe(select("#practice-screen"));
   }
   new MutationObserver(autoStart).observe(app, { attributes: true, attributeFilter: ["hidden"] });
   autoStart();
