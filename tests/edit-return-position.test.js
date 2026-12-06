@@ -30,14 +30,15 @@ function harness({transition=true,listTop=430,pageTop=870,lastTop=999}={}) {
     hiraganaManuallyEdited:false,formTitle:{},formSubmitButton:{},cancelEditButton:{},backToLearningButton:{},enterHint:{},
     resetMeaningInputs:()=>{},romajiToHiragana:()=>'',compactHiragana:value=>value,
     renderDeckList:index=>{assert.equal(screens.deck.hidden,false,'deck must be visible before rendering');renders.push(index);wordList.scrollTop=0;},
-    requestAnimationFrame:fn=>frames.push(fn),cancelPracticeTimers:()=>{},hideWordTranslationPopup:()=>{},
+    requestAnimationFrame:fn=>frames.push(fn),practiceMenuFade:null,clearPracticeHistory:()=>{},
+    cancelPracticeTimers:()=>{},hideWordTranslationPopup:()=>{},
     updateDeckCount:()=>{},renderAddDeckMatches:()=>{},wordPopupBlocksCardAdvance:false,deckSync:null,
     waitForExampleSuggestions:async()=>{},exampleFormSignature:()=> 'unchanged',
     prepareExampleAnnotations:async(_groups,_japanese,examples)=>examples,
     updateCardAt:(existing,index,changes)=>existing.map((card,i)=>i===index?{...card,...changes}:card),
     saveCards:()=>true,migrateLearningKey:()=>{},crypto:{randomUUID:()=> 'new'},
   });
-  vm.runInContext(block('function showScreen(name','// Called by Android'),context);
+  vm.runInContext(block('function showScreen(name','function returnFromDeckFeature()'),context);
   vm.runInContext(block('function startEditingCard(index)','function compactHiragana'),context);
   vm.runInContext(block('cardForm.addEventListener("submit"','japaneseInput.addEventListener("input"'),context);
   const flushTransition=()=>{const update=transitions.shift();assert.ok(update,'expected transition');update();};
