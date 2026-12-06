@@ -147,7 +147,6 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 
 .practice-screen, .form-screen { display: flex; flex-direction: column; }
 .practice-screen:not(.is-summary) { height: 100vh; height: 100dvh; min-height: 0; padding-top: max(clamp(10px, 3.2dvh, 32px), env(safe-area-inset-top)); padding-bottom: calc(2cm - 38px + env(safe-area-inset-bottom, 0px)); overflow: clip; }
-.practice-screen > .screen-header { flex: none; }
 .screen-header { display: flex; align-items: center; justify-content: space-between; min-height: 38px; }
 .screen-header .subtle-text { margin: 0; }
 .text-button { border: 0; background: transparent; padding: 8px 0; color: #55574f; font-weight: 600; }
@@ -223,7 +222,7 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .practice-drop-zone:focus-visible { outline: 2px solid var(--zone-text); outline-offset: 3px; }
 .practice-drop-arrow { width: 8px; height: 8px; border: solid currentColor; border-width: 2px 2px 0 0; border-radius: 1px; transform: translateY(2px) rotate(-45deg); }
 .practice-drop-zone-later .practice-drop-arrow { transform: translateY(-2px) rotate(135deg); }
-.is-guiding-grade .practice-drop-zone::before { animation: drop-zone-guide 660ms ease-out; }
+.is-guiding-grade .practice-drop-zone::before { animation: drop-zone-guide 660ms ease-out 2; }
 .practice-finale { position: fixed; z-index: 8; inset: 0; display: grid; place-items: center; overflow: clip; background: #efeee7; perspective: 1400px; pointer-events: none; }
 .practice-finale-card { display: grid; place-items: center; width: 100%; height: 100%; border: 1px solid #deded3; border-radius: 24px; background: radial-gradient(ellipse at 50% 40%, #fff 0%, #f7f6f2 72%); color: #a7b49c; text-shadow: 0 1px #fff; font-size: clamp(42px, 12vmin, 100px); font-weight: 650; animation: finale-spin 760ms cubic-bezier(.12, .72, .22, 1) both; }
 .practice-screen.is-summary { height: 100vh; height: 100dvh; min-height: 0; }

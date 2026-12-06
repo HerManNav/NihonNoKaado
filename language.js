@@ -222,7 +222,6 @@
     [/^1 word in your deck$/, () => "1 palabra en tu mazo"],
     [/^(\d+) words?$/, (_, n) => `${n} ${n === "1" ? "palabra" : "palabras"}`],
     [/^(\d+) cards?$/, (_, n) => `${n} ${n === "1" ? "tarjeta" : "tarjetas"}`],
-    [/^(\d+) of (\d+) completed$/, (_, a, b) => `${a} de ${b} completadas`],
     [/^(\d+) \/ (\d+) correct$/, (_, a, b) => `${a} de ${b} correctas`],
     [/^(\d+) (card|cards) left$/, (_, n) => `${n} ${n === "1" ? "tarjeta" : "tarjetas"} restantes`],
     [/^Remove (.+)$/, (_, word) => `Eliminar ${word}`],

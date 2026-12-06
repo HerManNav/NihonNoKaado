@@ -108,7 +108,6 @@ function makeHarness() {
     practiceFinale: new FakeElement(),
     correctDropZone: new FakeElement(),
     laterDropZone: new FakeElement(),
-    progressLabel: new FakeElement(),
     renderPracticeCard() { context.renderCount = (context.renderCount || 0) + 1; },
     nextReviewIndex: (review, current) => review + 1 < current ? review + 1 : null,
     navigator: { vibrate(pattern) { context.lastVibration = pattern; } },

@@ -142,7 +142,6 @@ const summaryTranslationHint = document.querySelector("#summary-translation-hint
 const summaryMissedList = document.querySelector("#summary-missed-list");
 const practiceAnnouncement = document.querySelector("#practice-announcement");
 const swipeRevealHint = document.querySelector("#swipe-reveal-hint");
-const progressLabel = document.querySelector("#progress-label");
 const sessionOptions = document.querySelectorAll("[data-session-size]");
 const progressTrack = document.querySelector("#progress-track");
 const progressFill = document.querySelector("#progress-fill");
@@ -1574,7 +1573,6 @@ function renderPracticeCard(entranceAnimation = "", focusCard = false) {
   advancingPractice = flashcard.disabled;
   flashcard.setAttribute("aria-expanded", String(showFullCard));
   updateFlashcardLayout();
-  progressLabel.textContent = `${practiceIndex} of ${practiceTarget} completed`;
   renderSessionProgress();
   if (focusCard) flashcard.focus({ preventScroll: true });
   window.JapaneseCardsTutorial?.onPracticeCard?.(practiceIndex, isReviewing);
@@ -1873,7 +1871,6 @@ function handleFlashcardAction() {
 function finishPracticeAdvance(entranceAnimation = "is-swipe-enter-from-right") {
   if (window.JapaneseCardsTutorial?.beforePracticeAdvance?.(() => finishPracticeAdvance(entranceAnimation))) return;
   if (practiceIndex === practiceTarget - 1) {
-    progressLabel.textContent = `${practiceTarget} of ${practiceTarget} completed`;
     if (prefersReducedPracticeMotion()) {
       renderPracticeSummary();
     } else {

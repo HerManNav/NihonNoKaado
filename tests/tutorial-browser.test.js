@@ -274,6 +274,8 @@ test("touch grades both directions and sweeps hidden translations in the results
   });
   await page.locator("#start-button").tap();
   await card.waitFor({ state: "visible" });
+  assert.equal(await page.locator("#practice-screen .screen-header").count(), 0);
+  assert.equal(await page.locator("#progress-label").count(), 0);
   for (const [index, grade] of ["correct", "incorrect", "incorrect", "incorrect", "correct"].entries()) {
     await card.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
     const tapBounds = await card.boundingBox();
@@ -285,11 +287,20 @@ test("touch grades both directions and sweeps hidden translations in the results
       await touchTrail(cdp, [tapPoint]);
       assert.equal(await card.evaluate(node => node.classList.contains("is-denied-jitter")), true);
       assert.equal(await page.evaluate(() => attemptGrades[0]), null);
+      const pulses = await page.locator(".practice-drop-zone").evaluateAll(zones => zones.map(zone => {
+        const style = getComputedStyle(zone, "::before");
+        return [style.animationName, style.animationIterationCount];
+      }));
+      assert.deepEqual(pulses, [["drop-zone-guide", "2"], ["drop-zone-guide", "2"]]);
     }
     const bounds = await card.boundingBox();
     const x = Math.round(bounds.x + 24);
     const y = Math.round(bounds.y + bounds.height / 2);
-    if (index === 0) assert.ok(Math.abs(bounds.height - 844 * .42) < 2, "A short card stays at its standard height");
+    if (index === 0) {
+      const stage = await page.locator("#practice-card-stage").boundingBox();
+      assert.ok(Math.abs(bounds.height - 844 * .42) < 2, "A short card stays at its standard height");
+      assert.ok(Math.abs(y - (stage.y + stage.height / 2)) < 2, "The card is centered above the progress rail");
+    }
     const rail = index === 1 ? await page.locator(".progress-line").boundingBox() : null;
     const releaseY = rail ? Math.round(rail.y + rail.height / 2) : y + (grade === "correct" ? -120 : 120);
     await touchTrail(cdp, [0, 1 / 3, 2 / 3, 1].map(distance => ({ x, y: Math.round(y + (releaseY - y) * distance) })),
