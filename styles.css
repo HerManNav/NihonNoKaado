@@ -415,10 +415,10 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .confirmation-dialog p { line-height: 1.5; }
 .overwrite-word { padding: 12px; border-radius: 10px; background: #edf1e8; font-weight: 650; overflow-wrap: anywhere; }
 .confirmation-dialog .form-actions { margin-top: 22px; }
-.confirmation-dialog .danger-button { flex: 1; width: auto; }
-#practice-exit-dialog[open] { animation: practice-exit-appear 180ms ease-out both; }
-#practice-exit-dialog .form-actions > button { flex: 1; }
-@keyframes practice-exit-appear {
+.confirmation-dialog .form-actions > button { flex: 1; }
+.confirmation-dialog .danger-button { width: auto; }
+.confirmation-dialog[open] { animation: confirmation-appear 180ms ease-out both; }
+@keyframes confirmation-appear {
   from { opacity: 0; transform: translateY(8px) scale(.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }

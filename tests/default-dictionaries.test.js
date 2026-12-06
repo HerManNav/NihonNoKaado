@@ -100,7 +100,7 @@ test("import opens default decks and selection opens confirmation", () => {
 
 test("cancel and Escape return to the list without loading the selected deck", () => {
   assert.match(app, /function cancelDefaultDeckLoad\(\) \{\s*if \(defaultDeckLoadInProgress\) return;[\s\S]*?pendingDefaultDeck = null;[\s\S]*?showScreen\("defaults", \(\) => trigger\?\.focus\(\)\)/);
-  assert.match(app, /if \(event\.key !== "Escape" \|\| driveTrashDialog\?\.open\) return;\s*if \(!screens\.defaultConfirm\.hidden\) \{\s*cancelDefaultDeckLoad\(\);\s*return;/);
+  assert.match(app, /if \(event\.key !== "Escape" \|\| event\.repeat \|\| pendingConfirmation\) return;\s*if \(!screens\.defaultConfirm\.hidden\) \{\s*cancelDefaultDeckLoad\(\);\s*return;/);
 });
 
 test("About links to the public legal pages and credits both data sources", () => {

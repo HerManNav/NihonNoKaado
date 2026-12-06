@@ -10,7 +10,6 @@
   const loadingTrack = gate.querySelector("[role='progressbar']");
   const loadingFill = gate.querySelector(".loading-fill");
   const nativeAlert = window.alert.bind(window);
-  const nativeConfirm = window.confirm.bind(window);
   const nativePrompt = window.prompt.bind(window);
   let translationObserver = null;
   let transitionInProgress = false;
@@ -61,7 +60,9 @@
     "Learning session tutorial": "Tutorial de una sesión de aprendizaje",
     "Starter decks": "Mazos preparados",
     "Reset setup": "Restablecer ajustes",
-    "Reset settings, learning history, and cached app data? Your current deck will be kept. The app will restart.": "¿Restablecer los ajustes, el historial de aprendizaje y los datos en caché? Se conservará tu mazo actual. La aplicación se reiniciará.",
+    "Reset setup?": "¿Restablecer los ajustes?",
+    "This clears settings, learning history, and cached app data. Your current deck will be kept. The app will restart.": "Se borrarán los ajustes, el historial de aprendizaje y los datos en caché. Se conservará tu mazo actual. La aplicación se reiniciará.",
+    "Reset and restart": "Restablecer y reiniciar",
     "Reset could not finish. Your current deck was kept. Please try again.": "No se pudo completar el restablecimiento. Se conservó tu mazo actual. Inténtalo de nuevo.",
     "Session complete": "Sesión completada",
     "Failed cards": "Tarjetas falladas",
@@ -211,9 +212,8 @@
     "The word could not be removed from browser storage.": "No se pudo eliminar la palabra del almacenamiento del navegador.",
     "Name this deck:": "Ponle un nombre a este mazo:",
     "Japanese deck": "Mazo de japonés",
-    "Replace your current deck of ": "¿Reemplazar el mazo actual, que tiene ",
-    " cards with ": " tarjetas, por uno con ",
-    " imported cards?": " tarjetas importadas?",
+    "Replace deck": "Reemplazar mazo",
+    "Export a backup first if you want to keep your current cards.": "Exporta primero una copia de seguridad si quieres conservar tus tarjetas actuales.",
     "The deck could not be saved in this browser. Export a backup before closing this page.": "No se pudo guardar el mazo en este navegador. Exporta una copia de seguridad antes de cerrar esta página.",
     "The deck could not be imported.": "No se pudo importar el mazo.",
     "Add your first word to start practicing or import a deck.": "Añade tu primera palabra para empezar a practicar o importa un mazo.",
@@ -258,7 +258,7 @@
     [/^Loading “(.+)”…$/, (_, name) => `Cargando «${name}»…`],
     [/^Added “(.+)” to your deck\.$/, (_, name) => `Se añadió «${name}» a tu mazo.`],
     [/^This will delete all (\d+) cards saved in this browser\.$/, (_, n) => `Se eliminarán las ${n} tarjetas guardadas en este navegador.`],
-    [/^Replace your current deck of (\d+) cards with (\d+) imported cards\?$/, (_, current, imported) => `¿Reemplazar tu mazo actual de ${current} tarjetas por ${imported} tarjetas importadas?`],
+    [/^This replaces (\d+) cards? in your current deck with (\d+) from the selected deck\.$/, (_, current, imported) => `Se reemplazarán ${current} ${current === "1" ? "tarjeta" : "tarjetas"} de tu mazo actual por ${imported} del mazo seleccionado.`],
     [/^The deck file at (.+) returned HTTP (\d+)\.$/, (_, path, status) => `El archivo de mazo en ${path} devolvió el estado HTTP ${status}.`],
     [/^Could not load (.+)\. Check the connection and try again\.$/, (_, path) => `No se pudo cargar ${path}. Comprueba la conexión e inténtalo de nuevo.`],
     [/^Session progress, card (\d+) of (\d+)\. Click a shown dot to review it\. The marker shows the current card\.$/, (_, shown, total) => `Progreso de la sesión, tarjeta ${shown} de ${total}. Pulsa un punto visible para repasarlo. El indicador muestra la tarjeta actual.`],
@@ -338,7 +338,6 @@
     document.title = "Japanese Cards — Aprende japonés";
     translateTree(document.body);
     window.alert = (message) => nativeAlert(translateText(String(message)));
-    window.confirm = (message) => nativeConfirm(translateText(String(message)));
     window.prompt = (message, value) => nativePrompt(translateText(String(message)), value);
     translationObserver?.disconnect();
     translationObserver = new MutationObserver((mutations) => {

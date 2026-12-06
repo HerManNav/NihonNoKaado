@@ -337,7 +337,6 @@ async function loadDriveDeck(instance, id) {
 }
 
 async function importDifferentDeck(instance) {
-  instance.page.once("dialog", dialog => dialog.accept());
   await instance.app.locator("#import-file").setInputFiles({
     name: "another-deck.json",
     mimeType: "application/json",
@@ -349,6 +348,7 @@ async function importDifferentDeck(instance) {
       cards: [{ japanese: "sora", hiragana: "そら", english: "sky" }],
     })),
   });
+  await instance.app.getByRole("dialog", { name: "Replace your deck?" }).getByRole("button", { name: "Replace deck" }).click();
   await waitForCard(instance, "sora", "sky");
 }
 
@@ -489,8 +489,8 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
   await addCard(desktop, "kasa", "umbrella");
   await waitForJournalCard(mobile, "kasa");
   await waitForCard(mobile, "kasa", null);
-  mobile.page.once("dialog", dialog => dialog.accept());
   await mobile.app.locator("#flashcard").press("Escape");
+  await mobile.app.getByRole("dialog", { name: "End this session?" }).getByRole("button", { name: "End session" }).click();
   await waitForCard(mobile, "kasa", "umbrella");
   await mobile.app.locator("#add-button").click();
   await editMeaning(mobile, "kasa", "parasol");
@@ -538,6 +538,21 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
   assert.deepEqual(folders[0].metadata.parents, ["root"]);
   assert.deepEqual(syncedFile.metadata.parents, [folders[0].metadata.id]);
   assert.equal(google.files.size, 3, "The fresh PWA did not create an empty Drive deck");
+
+  if (!await desktop.app.locator("#deck-screen").isVisible()) await desktop.app.locator("#add-button").click();
+  await desktop.app.locator("#deck-tools-button").press("Enter");
+  await desktop.app.locator("#import-action").click();
+  const syncedOption = desktop.app.locator(`#drive-deck-options button[data-deck-id="${deckId}"]`);
+  const replaceDialog = desktop.app.getByRole("dialog", { name: "Replace your deck?" });
+  const cancelReplacement = replaceDialog.getByRole("button", { name: "Cancel" });
+  await syncedOption.click();
+  await cancelReplacement.press("Escape");
+  await replaceDialog.waitFor({ state: "hidden" });
+  assert.equal(await syncedOption.isVisible(), true, "Escape keeps the Drive import list open");
+  await waitForCard(desktop, "sora", "sky");
+  await syncedOption.click();
+  await replaceDialog.getByRole("button", { name: "Replace deck" }).click();
+  await waitForCard(desktop, "neko", "kitten");
 
   const toggle = mobile.app.locator("#deck-sync-toggle");
   await mobile.app.locator("#deck-sync-logout").click();

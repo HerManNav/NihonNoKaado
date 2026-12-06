@@ -6,6 +6,8 @@ Runtime shape: `{id, japanese, hiragana, english, meanings, examples}`. `japanes
 
 `parseImportedDeck` accepts a plain card array or `{cards}` object, current `japanese-cards-deck` and legacy `japanese-cards-dictionary` format markers, and versions 1–3. It trims fields, accepts legacy `english` string/array or `meanings`, requires a Japanese word and nonblank meaning, generates missing hiragana, fills example slots, and creates runtime IDs. Unsupported explicit format/version or malformed cards fail. `prepareDefaultDeck` validates positive integer count and enough imported cards, then slices to catalog size.
 
+A device-file import into a nonempty deck shows an in-app replacement confirmation with both card counts. Cancel, Escape, and Android Back keep the current deck and the import list open, and clear the selected file so it can be chosen again.
+
 `serializeDeck` exports format `japanese-cards-deck`, version 3, name, timestamp, optional `deckId`, and cards. Single-meaning cards use `english`; multiple meanings use `meanings`. It preserves examples, valid annotations, and portable card `syncId` when present. Runtime IDs and learning history stay local. Import/export normalization discards an annotation array as a unit unless its token count, order, text, and nonempty meanings match the example. Valid source entry IDs and positive sense numbers are retained.
 
 ## Local persistence
@@ -32,7 +34,7 @@ Malformed card storage yields an empty deck with a warning. Card-save failures b
 
 The learning tutorial is currently disabled by its release switch; it adds no demo words while disabled. Existing demonstration cards and learning history remain unchanged.
 
-Settings → Reset setup confirms before deleting anything. `resetUserSetup` removes app-owned local/session storage keys, CacheStorage caches, and IndexedDB databases whose names start with `japanese-cards.` or `japanese-cards-` (including the old `japanese-cards-settings` database). The current `japanese-cards.deck.v1` local storage value is never removed or rewritten, so card content, examples, IDs, and annotations are preserved. Unrelated origin data is left alone. Browser-managed HTTP cache and exported files are outside this app-owned reset.
+Settings → Reset setup shows an in-app confirmation before deleting anything. `resetUserSetup` removes app-owned local/session storage keys, CacheStorage caches, and IndexedDB databases whose names start with `japanese-cards.` or `japanese-cards-` (including the old `japanese-cards-settings` database). The current `japanese-cards.deck.v1` local storage value is never removed or rewritten, so card content, examples, IDs, and annotations are preserved. Unrelated origin data is left alone. Browser-managed HTTP cache and exported files are outside this app-owned reset.
 
 Reset removes language, pending language/return navigation, tutorial completion, history for both practice directions, identity aliases, and annotation-migration markers. Reload drops in-memory suggestion/lookup state and restores initial direction/session defaults. Startup creates a fresh deck identity and may rebuild migration metadata, but correct/incorrect counts start at zero. The language selector and tutorial appear again with the retained deck.
 

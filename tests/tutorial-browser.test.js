@@ -859,6 +859,40 @@ test("starter-deck Cancel, Escape, and system Back return to the selected option
   assert.equal(await page.evaluate(key => localStorage.getItem(key), deckKey), originalDeck);
 });
 
+test("device-file replacement can be cancelled and retried from the import list", { skip: !chromium }, async t => {
+  const page = await session(t, { language: "es", seen: true, saved: true });
+  const originalDeck = await page.evaluate(key => localStorage.getItem(key), deckKey);
+  const file = page.locator("#import-file");
+  const prompt = page.getByRole("dialog", { name: "¿Reemplazar tu mazo?" });
+  const replacement = { name: "sky.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify([
+    { japanese: "sora", hiragana: "そら", english: "sky" },
+  ])) };
+  await page.locator("#add-button").click();
+  await page.locator("#deck-tools-button").press("Enter");
+  await page.locator("#import-action").click();
+  await page.locator(".own-deck-option").waitFor();
+
+  for (const dismiss of [
+    () => page.keyboard.press("Escape"),
+    async () => assert.equal(await page.evaluate(() => window.JapaneseCardsHandleBack()), true),
+  ]) {
+    await file.setInputFiles(replacement);
+    await prompt.waitFor();
+    assert.match(await prompt.innerText(), /1 tarjeta de tu mazo actual por 1/);
+    assert.equal(await prompt.getByRole("button", { name: "Cancelar" }).evaluate(button => button === document.activeElement), true);
+    await dismiss();
+    await prompt.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => !document.querySelector("#import-file").files.length);
+    assert.equal(await page.locator("#default-decks-screen").isVisible(), true);
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), deckKey), originalDeck);
+  }
+
+  await file.setInputFiles(replacement);
+  await prompt.getByRole("button", { name: "Reemplazar mazo" }).click();
+  await page.locator("#deck-screen").waitFor();
+  assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).map(card => card.japanese), deckKey), ["sora"]);
+});
+
 test("all-correct sessions handle save failures, restore session size, and replay without duplicate words", { skip: !chromium }, async t => {
   const page = await session(t, { language: "en", seen: true, saved: true });
   await page.locator('[data-session-size="20"]').click();
@@ -1087,11 +1121,10 @@ test("Reset setup clears app preferences, history, caches, and databases while p
   assert.equal(before.correct, 8);
   await page.locator("#settings-button").click();
   assert.equal(await page.locator("#reset-setup-button span").first().textContent(), "Restablecer ajustes");
-  page.once("dialog", async dialog => {
-    assert.match(dialog.message(), /Se conservará tu mazo actual/);
-    await dialog.accept();
-  });
-  await Promise.all([page.waitForNavigation(), page.locator("#reset-setup-button").click()]);
+  await page.locator("#reset-setup-button").click();
+  const prompt = page.getByRole("dialog", { name: "¿Restablecer los ajustes?" });
+  assert.match(await prompt.innerText(), /Se conservará tu mazo actual/);
+  await Promise.all([page.waitForNavigation(), prompt.getByRole("button", { name: "Restablecer y reiniciar" }).click()]);
   await page.locator("#language-gate").waitFor({ state: "visible" });
   const after = await page.evaluate(async () => ({
     deck: localStorage.getItem("japanese-cards.deck.v1"),
@@ -1113,7 +1146,7 @@ test("Reset setup clears app preferences, history, caches, and databases while p
   assert.equal(after.englishCorrect, 0);
   assert.notEqual(after.identity, before.identity);
   assert.deepEqual(after.caches, ["other-app-cache"]);
-  assert.deepEqual(after.databases, ["other-app-db"]);
+  assert.deepEqual(after.databases.filter(name => name !== "japanese-cards.deck-sync"), ["other-app-db"], "Startup can recreate the sync database");
   assert.equal(after.other, "keep");
   assert.equal(await page.locator("#tutorial-overlay").isVisible(), false);
   await page.locator('[data-language="en"]').click();
@@ -1126,22 +1159,31 @@ test("Reset setup cancellation and cache errors keep the deck and leave Settings
   const page = await session(t, { language: "en", seen: true, saved: true });
   const before = await page.evaluate(key => localStorage.getItem(key), deckKey);
   await page.locator("#settings-button").click();
-  page.once("dialog", dialog => dialog.dismiss());
-  await page.locator("#reset-setup-button").click();
-  assert.equal(await page.locator("#settings-screen").isVisible(), true);
-  assert.equal(await page.evaluate(() => localStorage.getItem("japanese-cards.current-language")), "en");
-  assert.equal(await page.evaluate(key => localStorage.getItem(key), deckKey), before);
+  const reset = page.locator("#reset-setup-button");
+  const prompt = page.getByRole("dialog", { name: "Reset setup?" });
+  for (const dismiss of [
+    () => page.keyboard.press("Escape"),
+    async () => assert.equal(await page.evaluate(() => window.JapaneseCardsHandleBack()), true),
+  ]) {
+    await reset.click();
+    await prompt.waitFor();
+    assert.equal(await prompt.getByRole("button", { name: "Cancel" }).evaluate(button => button === document.activeElement), true);
+    await dismiss();
+    await prompt.waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#settings-screen").isVisible(), true);
+    assert.equal(await page.evaluate(() => localStorage.getItem("japanese-cards.current-language")), "en");
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), deckKey), before);
+  }
   await page.evaluate(() => Object.defineProperty(window, "caches", { value: { keys: async () => { throw new Error("Unavailable"); } } }));
-  const messages = [];
-  page.on("dialog", async dialog => {
-    messages.push(dialog.message());
-    if (dialog.type() === "confirm") await dialog.accept();
-    else await dialog.dismiss();
-  });
-  await page.locator("#reset-setup-button").click();
+  await reset.click();
+  const errorAlert = page.waitForEvent("dialog");
+  const confirm = prompt.getByRole("button", { name: "Reset and restart" }).click();
+  const alert = await errorAlert;
+  assert.equal(alert.type(), "alert");
+  assert.match(alert.message(), /Your current deck was kept/);
+  await alert.dismiss();
+  await confirm;
   await page.waitForFunction(() => !document.querySelector("#reset-setup-button").disabled);
-  assert.equal(messages.length, 2);
-  assert.match(messages[1], /Your current deck was kept/);
   assert.equal(await page.evaluate(() => document.querySelector(".app-shell").inert), false);
   assert.equal(await page.evaluate(key => localStorage.getItem(key), deckKey), before);
   assert.equal(await page.evaluate(() => localStorage.getItem("japanese-cards.current-language")), "en");

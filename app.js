@@ -40,13 +40,29 @@ const enterHint = document.querySelector("#enter-hint");
 const overwriteDialog = document.querySelector("#overwrite-dialog");
 const driveTrashDialog = document.querySelector("#drive-trash-dialog");
 const practiceExitDialog = document.querySelector("#practice-exit-dialog");
+const resetSetupDialog = document.querySelector("#reset-setup-dialog");
+const replaceDeckDialog = document.querySelector("#replace-deck-dialog");
 const legalDocument = document.querySelector("#legal-document");
 const legalBackButton = document.querySelector("#legal-back-button");
 let pendingOverwrite = null;
+let pendingConfirmation = null;
 let legalDocumentTrigger = null;
 
 function normalizeDeckWord(value) {
   return String(value).trim().toLowerCase();
+}
+
+async function confirmAction(dialog, action) {
+  if (pendingConfirmation) return false;
+  dialog.returnValue = "cancel";
+  dialog.showModal();
+  pendingConfirmation = dialog;
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => {
+      pendingConfirmation = null;
+      resolve(dialog.returnValue === action);
+    }, { once: true });
+  });
 }
 
 function requestCardOverwrite(japanese, save) {
@@ -1111,10 +1127,13 @@ practiceExitDialog.addEventListener("close", () => {
 window.JapaneseCardsHandleBack = function handleSystemBack() {
   if (resetInProgress || practiceMenuFade) return true;
   if (practiceExitDialog.open) { practiceExitDialog.close("cancel"); return true; }
+  if (pendingConfirmation) {
+    if (pendingConfirmation.open) pendingConfirmation.close("cancel");
+    return true;
+  }
   const tutorial = window.JapaneseCardsTutorial;
   if (tutorial?.active && screens.practice.hidden) { tutorial.skip(); return true; }
   if (overwriteDialog.open) { overwriteDialog.close("cancel"); return true; }
-  if (driveTrashDialog?.open) { driveTrashDialog.close("cancel"); return true; }
   const language = window.JapaneseCardsLanguageNavigation;
   if (language?.isSelectorVisible()) return language.backFromSelector();
   if (!wordTranslationPopup.hidden) {
@@ -1426,7 +1445,7 @@ function closeLegalDocument() {
 }
 
 async function resetUserSetup() {
-  if (resetInProgress || !window.confirm("Reset settings, learning history, and cached app data? Your current deck will be kept. The app will restart.")) return;
+  if (resetInProgress || !await confirmAction(resetSetupDialog, "reset")) return;
   const button = document.querySelector("#reset-setup-button");
   const app = document.querySelector(".app-shell");
   const previousInert = app.inert;
@@ -1536,12 +1555,25 @@ function getSafeDeckFilename(deckName) {
   return `${safeName}.json`;
 }
 
+async function confirmDeckReplacement(importedCount) {
+  if (pendingConfirmation) return false;
+  const count = cards.length;
+  document.querySelector("#replace-deck-description").textContent = `This replaces ${count} ${count === 1 ? "card" : "cards"} in your current deck with ${importedCount} from the selected deck.`;
+  return confirmAction(replaceDeckDialog, "replace");
+}
+
 async function importDeck(file) {
   if (!file) { returnFromDeckFeature(); return; }
+  const importScreen = Object.values(screens).find(screen => !screen.hidden);
+  let cancelled = false;
   try {
     const importedData = JSON.parse(await file.text());
     let importedCards = parseImportedDeck(importedData);
-    if (cards.length > 0 && !window.confirm(`Replace your current deck of ${cards.length} cards with ${importedCards.length} imported cards?`)) return;
+    if (importScreen?.hidden || resetInProgress) return;
+    if (cards.length > 0 && !await confirmDeckReplacement(importedCards.length)) {
+      cancelled = true;
+      return;
+    }
     const importedDeckId = await resolveDeckId(importedCards, !Array.isArray(importedData) ? importedData.deckId : null);
     const name = typeof importedData?.name === "string" ? importedData.name : file.name?.replace(/\.json$/i, "");
     if (deckSync) {
@@ -1561,7 +1593,7 @@ async function importDeck(file) {
   } finally {
     importFile.value = "";
     closeDeckMenu();
-    returnFromDeckFeature();
+    if (!cancelled && !importScreen?.hidden && !resetInProgress) returnFromDeckFeature();
   }
 }
 
@@ -2427,15 +2459,6 @@ async function openDefaultDecks() {
   }
 }
 
-function confirmDriveDeckTrash() {
-  if (driveTrashDialog.open) return Promise.resolve(false);
-  driveTrashDialog.returnValue = "cancel";
-  driveTrashDialog.showModal();
-  return new Promise(resolve => {
-    driveTrashDialog.addEventListener("close", () => resolve(driveTrashDialog.returnValue === "trash"), { once: true });
-  });
-}
-
 async function refreshDriveDecks() {
   const request = ++driveDeckListRequest;
   const section = document.querySelector("#drive-decks");
@@ -2485,7 +2508,7 @@ async function refreshDriveDecks() {
       remove.title = "Move this deck to Google Drive Trash";
       remove.append(document.querySelector("#drive-deck-trash-icon").content.cloneNode(true));
       remove.addEventListener("click", async () => {
-        if (!await confirmDriveDeckTrash()) return;
+        if (!await confirmAction(driveTrashDialog, "trash")) return;
         option.disabled = remove.disabled = true;
         try {
           await deckSync?.trashDeck(deck.deckId);
@@ -2515,11 +2538,11 @@ async function loadDriveDeck(deckId) {
   const status = document.querySelector("#drive-decks-status");
   try {
     const result = await deckSync.getDeck(deckId);
-    if (screens.defaults.hidden || !result) return;
+    if (screens.defaults.hidden || resetInProgress || !result) return;
     const core = window.JapaneseCardsDeckSyncCore;
     if (!core.validate(result.deck) || result.deck.deckId !== deckId) throw new Error("Invalid Drive deck");
     let importedCards = core.materialize(result.deck);
-    if (deckId !== activeDeckId && cards.length > 0 && !window.confirm(`Replace your current deck of ${cards.length} cards with ${importedCards.length} imported cards?`)) return;
+    if (deckId !== activeDeckId && cards.length > 0 && !await confirmDeckReplacement(importedCards.length)) return;
     importedCards = await prepareSyncDeckLoad(deckId, importedCards, result.name, result.deck);
     if (!importedCards || screens.defaults.hidden || resetInProgress) return;
     if (!saveCards(importedCards, deckId, { loaded: true, name: result.name })) throw new Error("Drive deck storage failed");
@@ -2740,14 +2763,14 @@ document.addEventListener("pointerdown", (event) => {
   if (!deckTools.contains(event.target)) closeDeckMenu();
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && deckTools.classList.contains("is-open")) {
+  if (event.key === "Escape" && !pendingConfirmation && deckTools.classList.contains("is-open")) {
     closeDeckMenu();
     keyboardNavigation = false;
     deckToolsButton.focus();
   }
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || driveTrashDialog?.open) return;
+  if (event.key !== "Escape" || event.repeat || pendingConfirmation) return;
   if (!screens.defaultConfirm.hidden) {
     cancelDefaultDeckLoad();
     return;

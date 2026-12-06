@@ -370,6 +370,27 @@
         </div>
       </form>
     </dialog>
+    <dialog id="reset-setup-dialog" class="confirmation-dialog" aria-labelledby="reset-setup-title" aria-describedby="reset-setup-description">
+      <form method="dialog">
+        <h2 id="reset-setup-title">Reset setup?</h2>
+        <p id="reset-setup-description">This clears settings, learning history, and cached app data. Your current deck will be kept. The app will restart.</p>
+        <div class="form-actions">
+          <button type="submit" class="secondary-button" value="cancel" autofocus>Cancel</button>
+          <button type="submit" class="danger-button" value="reset">Reset and restart</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="replace-deck-dialog" class="confirmation-dialog" aria-labelledby="replace-deck-title" aria-describedby="replace-deck-description replace-deck-warning">
+      <form method="dialog">
+        <h2 id="replace-deck-title">Replace your deck?</h2>
+        <p id="replace-deck-description"></p>
+        <p id="replace-deck-warning">Export a backup first if you want to keep your current cards.</p>
+        <div class="form-actions">
+          <button type="submit" class="secondary-button" value="cancel" autofocus>Cancel</button>
+          <button type="submit" class="danger-button" value="replace">Replace deck</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="overwrite-dialog" class="confirmation-dialog" aria-labelledby="overwrite-title" aria-describedby="overwrite-description">
       <form method="dialog">
         <h2 id="overwrite-title">Overwrite existing card?</h2>
