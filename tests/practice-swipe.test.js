@@ -40,6 +40,7 @@ class FakeElement {
   replaceChildren(...children) { this.childNodes = children; }
   append(...children) { this.childNodes.push(...children); }
   setAttribute(key, value) { this.attributes[key] = String(value); }
+  getAttribute(key) { return this.attributes[key]; }
   get classList() {
     return { add: (...items) => items.forEach((item) => this.classes.add(item)), remove: (...items) => items.forEach((item) => this.classes.delete(item)), contains: (item) => this.classes.has(item), toggle: (item, force) => { const add = force === undefined ? !this.classes.has(item) : force; if (add) this.classes.add(item); else this.classes.delete(item); return add; } };
   }
@@ -68,18 +69,15 @@ function makeHarness() {
     wordTranslationPopup: { hidden: true },
     suppressFlashcardClick: false,
     suppressFlashcardClickTimeout: null,
-    lastTappedRomajiToken: null,
-    lastTappedRomajiTokenTimeout: null,
     deniedSwipeFeedbackTimeout: null,
     advancingPractice: false,
-    screens: { practice: { hidden: false } },
+    screens: { practice: new FakeElement() },
     practiceAdvanceTimer: null,
-    correctConfirmationTimer: null,
-    correctConfirmationGeneration: 0,
     flipUnlockTimer: null,
     flipGeneration: 0,
     practiceAdvanceGeneration: 0,
-    rememberPopupDismissTap: false,
+    gradePopupDismissTap: false,
+    summaryTouch: null,
     reviewIndex: null,
     practicePhase: "guessing",
     answerRevealed: false,
@@ -97,24 +95,37 @@ function makeHarness() {
     originLanguage: { value: "japanese" },
     commitLearning(_card, grade) { context.lastCommit = { grade, deckId: context.sessionDeckId, direction: context.sessionDirection }; },
     showSwipeDeniedFeedback() { context.denied = true; },
-    navigateWithFlashcardSwipe(direction) { context.navigated = direction; return true; },
-    commitCurrentMiss() { context.missCount = (context.missCount || 0) + 1; return true; },
-    advancePractice() { context.advanceCalled = (context.advanceCalled || 0) + 1; },
     resetFlashcardDrag() { context.flashcardDrag = null; flashcard.classList.remove("is-dragging"); flashcard.classList.add("is-drag-snap"); },
     clearFlashcardDragStyles() {},
     wordPopupBlocksCardAdvance: false,
     hideWordTranslationPopup() {},
     summaryCorrect: new FakeElement(),
     summaryMissedList: new FakeElement(),
+    summaryTranslationHint: new FakeElement(),
     practiceSummary: new FakeElement(),
-    rememberLaterButton: new FakeElement(),
-    finishPracticeAdvance() { context.advanceCalled = (context.advanceCalled || 0) + 1; },
+    practiceContent: new FakeElement(),
+    practiceCardStage: new FakeElement(),
+    practiceFinale: new FakeElement(),
+    correctDropZone: new FakeElement(),
+    laterDropZone: new FakeElement(),
+    progressLabel: new FakeElement(),
+    renderPracticeCard() { context.renderCount = (context.renderCount || 0) + 1; },
+    nextReviewIndex: (review, current) => review + 1 < current ? review + 1 : null,
+    navigator: { vibrate(pattern) { context.lastVibration = pattern; } },
     document: {
       querySelector: () => new FakeElement(),
       createElement: () => new FakeElement(),
     },
   });
-  ["normalizeDeckWord", "isValidDeckId", "persistActiveDeckIdentity", "loadDeckIdentity", "defaultDeckIdentityId", "canonicalDeckContent", "startFlashcardDrag", "moveFlashcardDrag", "endFlashcardDrag", "cancelFlashcardDrag", "commitCurrentGrade", "confirmCurrentCorrect", "finishCorrectConfirmation", "transitionFlashcardSwipe", "advancePractice", "cancelPracticeTimers", "handleFlashcardAction", "handleRememberLaterAction", "renderPracticeSummary", "loadLearningStore", "saveLearningStore", "learningWeightFromStore", "commitLearning", "migrateLearningKey"].forEach((name) => vm.runInContext(functionSource(name), context));
+  [
+    "normalizeDeckWord", "isValidDeckId", "persistActiveDeckIdentity", "loadDeckIdentity", "defaultDeckIdentityId",
+    "canonicalDeckContent", "startFlashcardDrag", "moveFlashcardDrag", "endFlashcardDrag", "cancelFlashcardDrag",
+    "flashcardGradeThreshold", "commitCurrentGrade", "gradePracticeCard", "setGradeZonesEnabled",
+    "schedulePracticeAdvance", "prefersReducedPracticeMotion", "transitionFlashcardSwipe", "navigateWithFlashcardSwipe",
+    "advanceReview", "finishPracticeAdvance", "cancelPracticeTimers", "handleFlashcardAction", "handlePracticeGradeAction",
+    "renderPracticeSummary", "loadLearningStore", "saveLearningStore", "learningWeightFromStore", "commitLearning",
+    "migrateLearningKey",
+  ].forEach((name) => vm.runInContext(functionSource(name), context));
   context.commitLearning = (_card, grade) => { context.lastCommit = { grade, deckId: context.sessionDeckId, direction: context.sessionDirection }; };
   return { context, flashcard, timers, stored };
 }
@@ -123,8 +134,8 @@ function pointer(context, type, x, y, target = {}) {
   return { pointerId: 1, pointerType: type, clientX: x, clientY: y, target, isPrimary: true, button: 0, cancelable: true, preventDefault() {} };
 }
 
-test("a left swipe on a revealed card grades once and starts only the 190ms exit", () => {
-  const { context, flashcard, timers } = makeHarness();
+test("a left swipe on the current revealed card does not grade or advance", () => {
+  const { context, flashcard } = makeHarness();
   context.practicePhase = "revealed";
   context.event = pointer(context, "touch", 160, 140);
   vm.runInContext("startFlashcardDrag(event)", context);
@@ -134,45 +145,41 @@ test("a left swipe on a revealed card grades once and starts only the 190ms exit
   assert.equal(flashcard.style["--drag-x"], "-80px");
   context.event = pointer(context, "touch", 80, 130);
   vm.runInContext("endFlashcardDrag(event)", context);
-  assert.equal(context.attemptGrades[0], "correct");
-  assert.equal(context.lastCommit.grade, "correct");
-  assert.equal(context.navigated, undefined);
-  assert.equal(vm.runInContext("practicePhase", context), "exiting");
+  assert.equal(context.attemptGrades[0], null);
+  assert.equal(context.practicePhase, "revealed");
   assert.equal(flashcard.classList.contains("is-dragging"), false);
-  assert.equal(flashcard.classList.contains("is-drag-snap"), false);
-  assert.equal(context.correctConfirmationTimer, null);
-  assert.equal([...timers.values()].filter(({ delay }) => delay === 190).length, 1);
-  assert.equal([...timers.values()].some(({ delay }) => delay === 360 || delay === 150), false);
-  assert.equal(flashcard.classList.contains("is-swipe-exit-left"), true);
+  assert.equal(flashcard.classList.contains("is-drag-snap"), true);
+  assert.equal(context.practiceAdvanceTimer, null);
 });
 
-test("a revealed-card click confirms with 360ms pulse, 150ms hold, and 190ms exit", () => {
+test("a revealed-card click highlights both drop zones and jitters without committing", () => {
   const click = makeHarness();
   click.context.practicePhase = "revealed";
   vm.runInContext("handleFlashcardAction()", click.context);
-  let timer = click.timers.get(click.context.correctConfirmationTimer);
-  assert.equal(timer.delay, 360);
-  timer.fn();
-  timer = click.timers.get(click.context.correctConfirmationTimer);
-  assert.equal(timer.delay, 150);
-  timer.fn();
-  const exit = [...click.timers.values()].at(-1);
-  assert.equal(exit.delay, 190);
-  exit.fn();
-  assert.equal(click.context.advanceCalled, 1);
+  assert.equal(click.context.practiceCardStage.classList.contains("is-guiding-grade"), true);
+  assert.equal(click.flashcard.classList.contains("is-denied-jitter"), true);
+  assert.equal(click.context.attemptGrades[0], null);
+  assert.equal(click.context.practiceAdvanceTimer, null);
+});
 
+test("an upward drag spins out, vibrates long then short, and grades only once", () => {
   const swipe = makeHarness();
   swipe.context.practicePhase = "revealed";
   swipe.context.event = pointer(swipe.context, "touch", 160, 140);
   vm.runInContext("startFlashcardDrag(event)", swipe.context);
-  swipe.context.event = pointer(swipe.context, "touch", 80, 130);
+  swipe.context.event = pointer(swipe.context, "touch", 160, 40);
   vm.runInContext("moveFlashcardDrag(event)", swipe.context);
-  swipe.context.event = pointer(swipe.context, "touch", 80, 130);
+  assert.equal(swipe.context.correctDropZone.classList.contains("is-drop-approaching"), true);
   vm.runInContext("endFlashcardDrag(event)", swipe.context);
   assert.equal(swipe.context.attemptGrades[0], "correct");
-  assert.equal(vm.runInContext("practicePhase", swipe.context), "exiting");
-  assert.equal([...swipe.timers.values()].at(-1).delay, 190);
-  assert.equal(swipe.context.lastCommit.grade, click.context.lastCommit.grade);
+  assert.equal(swipe.context.practicePhase, "exiting");
+  assert.equal(swipe.flashcard.classList.contains("is-correct-exit"), true);
+  assert.deepEqual([...swipe.context.lastVibration], [110, 45, 35]);
+  assert.equal(vm.runInContext('gradePracticeCard("incorrect")', swipe.context), false);
+  const exit = swipe.timers.get(swipe.context.practiceAdvanceTimer);
+  assert.equal(exit.delay, 330);
+  exit.fn();
+  assert.equal(swipe.context.practiceIndex, 1);
 });
 
 test("short and cancelled horizontal swipes do not grade", () => {
@@ -193,7 +200,7 @@ test("short and cancelled horizontal swipes do not grade", () => {
 });
 
 test("review left and right swipes stay ungraded", () => {
-  const { context } = makeHarness();
+  const { context, flashcard, timers } = makeHarness();
   context.reviewIndex = 1;
   context.practiceIndex = 2;
   context.event = pointer(context, "touch", 160, 140);
@@ -202,16 +209,20 @@ test("review left and right swipes stay ungraded", () => {
   vm.runInContext("moveFlashcardDrag(event)", context);
   context.event = pointer(context, "touch", 80, 130);
   vm.runInContext("endFlashcardDrag(event)", context);
-  assert.equal(context.navigated, -1);
+  assert.equal(flashcard.classList.contains("is-swipe-exit-left"), true);
+  timers.get(context.practiceAdvanceTimer).fn();
+  assert.equal(context.reviewIndex, null);
   assert.equal(context.attemptGrades[0], null);
-  context.navigated = undefined;
+  context.advancingPractice = false;
   context.event = pointer(context, "touch", 160, 140);
   vm.runInContext("startFlashcardDrag(event)", context);
   context.event = pointer(context, "touch", 240, 130);
   vm.runInContext("moveFlashcardDrag(event)", context);
   context.event = pointer(context, "touch", 240, 130);
   vm.runInContext("endFlashcardDrag(event)", context);
-  assert.equal(context.navigated, 1);
+  assert.equal(flashcard.classList.contains("is-swipe-exit-right"), true);
+  timers.get(context.practiceAdvanceTimer).fn();
+  assert.equal(context.reviewIndex, 1);
   assert.equal(context.attemptGrades[0], null);
 });
 
@@ -224,22 +235,21 @@ test("revealed vertical drag commits a miss only at threshold; cancel and short 
   vm.runInContext("moveFlashcardDrag(event)", context);
   context.event = pointer(context, "touch", 160, 200);
   vm.runInContext("cancelFlashcardDrag(event)", context);
-  assert.equal(context.missCount || 0, 0);
+  assert.equal(context.attemptGrades[0], null);
   context.event = pointer(context, "touch", 160, 100);
   vm.runInContext("startFlashcardDrag(event)", context);
-  context.event = pointer(context, "touch", 160, 179);
+  context.event = pointer(context, "touch", 160, 159);
   vm.runInContext("moveFlashcardDrag(event)", context);
-  context.event = pointer(context, "touch", 160, 179);
+  context.event = pointer(context, "touch", 160, 159);
   vm.runInContext("endFlashcardDrag(event)", context);
-  assert.equal(context.missCount || 0, 0);
+  assert.equal(context.attemptGrades[0], null);
   context.event = pointer(context, "touch", 160, 100);
   vm.runInContext("startFlashcardDrag(event)", context);
   context.event = pointer(context, "touch", 160, 190);
   vm.runInContext("moveFlashcardDrag(event)", context);
   context.event = pointer(context, "touch", 160, 190);
   vm.runInContext("endFlashcardDrag(event)", context);
-  assert.equal(context.missCount, 1);
-  assert.equal(context.attemptGrades[0], null, "the stubbed miss action leaves grading to its guard");
+  assert.equal(context.attemptGrades[0], "incorrect");
 });
 
 test("grade guard uses the session direction and refuses review or duplicate commits", () => {
@@ -259,11 +269,10 @@ test("grade guard uses the session direction and refuses review or duplicate com
 
 test("practice exit timers cannot advance after leaving practice", () => {
   const { context, timers } = makeHarness();
-  context.rememberLaterButton.classList.add("is-active");
   context.advanced = false;
   vm.runInContext("transitionFlashcardSwipe(-1, () => { advanced = true })", context);
-  assert.equal(context.rememberLaterButton.disabled, true);
-  assert.equal(context.rememberLaterButton.classList.contains("is-active"), false);
+  assert.equal(context.correctDropZone.disabled, true);
+  assert.equal(context.laterDropZone.disabled, true);
   const callback = [...timers.values()][0].fn;
   vm.runInContext("cancelPracticeTimers()", context);
   callback();
@@ -271,38 +280,43 @@ test("practice exit timers cannot advance after leaving practice", () => {
   assert.equal(vm.runInContext("practiceAdvanceTimer", context), null);
 });
 
-test("correct confirmation pulses 360ms, holds 150ms, then exits for 190ms once", () => {
+test("a miss preserves the pulse, hold and exit and plays a short vibration", () => {
   const { context, flashcard, timers } = makeHarness();
   context.practicePhase = "revealed";
-  vm.runInContext("confirmCurrentCorrect()", context);
-  assert.equal(vm.runInContext("practicePhase", context), "confirmingCorrect");
-  assert.equal(vm.runInContext("attemptGrades[0]", context), "correct");
-  const blink = timers.get(context.correctConfirmationTimer);
-  assert.equal(blink.delay, 360);
-  blink.fn();
-  assert.equal(flashcard.classList.contains("is-correct-hold"), true);
-  const hold = timers.get(context.correctConfirmationTimer);
-  assert.equal(hold.delay, 150);
+  vm.runInContext('gradePracticeCard("incorrect")', context);
+  assert.equal(context.practicePhase, "exiting");
+  assert.equal(context.attemptGrades[0], "incorrect");
+  assert.equal(context.lastVibration, 35);
+  assert.equal(flashcard.classList.contains("is-confirming-miss"), true);
+  const hold = timers.get(context.practiceAdvanceTimer);
+  assert.equal(hold.delay, 510);
   hold.fn();
-  const exit = [...timers.values()].at(-1);
+  assert.equal(flashcard.classList.contains("is-swipe-exit-left"), true);
+  const exit = timers.get(context.practiceAdvanceTimer);
   assert.equal(exit.delay, 190);
   exit.fn();
-  assert.equal(context.advanceCalled, 1);
+  assert.equal(context.practiceIndex, 1);
 });
 
-test("reduced motion keeps the correct confirmation visible for 510ms before one exit", () => {
-  const { context, flashcard, timers } = makeHarness();
-  context.practicePhase = "revealed";
-  context.window.matchMedia = () => ({ matches: true });
-  vm.runInContext("confirmCurrentCorrect()", context);
-  assert.equal(flashcard.classList.contains("is-correct-hold"), true);
-  const confirmation = timers.get(context.correctConfirmationTimer);
-  assert.equal(confirmation.delay, 510);
-  confirmation.fn();
-  const exit = [...timers.values()].at(-1);
-  assert.equal(exit.delay, 190);
-  exit.fn();
-  assert.equal(context.advanceCalled, 1);
+test("the finale delays the summary and can be cancelled by navigation", () => {
+  const { context, timers } = makeHarness();
+  context.practiceTarget = 1;
+  context.attemptGrades = ["correct"];
+  context.practiceSummary.hidden = true;
+  vm.runInContext("finishPracticeAdvance()", context);
+  assert.equal(context.practiceFinale.hidden, false);
+  assert.equal(context.practiceSummary.hidden, true);
+  const finale = timers.get(context.practiceAdvanceTimer);
+  assert.equal(finale.delay, 760);
+  vm.runInContext("cancelPracticeTimers()", context);
+  finale.fn();
+  assert.equal(context.practiceSummary.hidden, true);
+  assert.equal(context.practiceFinale.hidden, true);
+  vm.runInContext("finishPracticeAdvance()", context);
+  timers.get(context.practiceAdvanceTimer).fn();
+  assert.equal(context.practiceFinale.hidden, true);
+  assert.equal(context.practiceSummary.hidden, false);
+  assert.equal(context.lastVibration, 180);
 });
 
 test("Remember me later dismisses an open token popup before grading", () => {
@@ -310,15 +324,15 @@ test("Remember me later dismisses an open token popup before grading", () => {
   context.practicePhase = "revealed";
   context.wordPopupBlocksCardAdvance = true;
   context.wordTranslationPopup.hidden = false;
-  context.rememberPopupDismissTap = true;
-  context.event = { preventDefault() { context.prevented = true; } };
-  vm.runInContext("handleRememberLaterAction(event)", context);
-  assert.equal(context.missCount || 0, 0);
+  context.gradePopupDismissTap = true;
+  context.event = { currentTarget: context.laterDropZone, preventDefault() { context.prevented = true; } };
+  vm.runInContext("handlePracticeGradeAction(event)", context);
+  assert.equal(context.attemptGrades[0], null);
   assert.equal(context.wordPopupBlocksCardAdvance, false);
   assert.equal(context.prevented, true);
   context.wordTranslationPopup.hidden = true;
-  vm.runInContext("handleRememberLaterAction(event)", context);
-  assert.equal(context.missCount, 1);
+  vm.runInContext("handlePracticeGradeAction(event)", context);
+  assert.equal(context.attemptGrades[0], "incorrect");
 });
 
 test("summary counts grades and keeps every repeated missed attempt", () => {
@@ -334,8 +348,11 @@ test("summary counts grades and keeps every repeated missed attempt", () => {
   vm.runInContext("renderPracticeSummary()", context);
   assert.equal(context.summaryCorrect.textContent, "1 / 4 correct");
   assert.equal(context.summaryMissedList.childNodes.length, 2);
-  assert.equal(context.summaryMissedList.childNodes[0].childNodes[0].textContent, "neko");
-  assert.equal(context.summaryMissedList.childNodes[1].childNodes[0].textContent, "inu");
+  const [first, second] = context.summaryMissedList.childNodes.map(item => item.childNodes[0]);
+  assert.equal(first.childNodes[0].textContent, "neko");
+  assert.equal(second.childNodes[0].textContent, "inu");
+  assert.equal(first.getAttribute("aria-expanded"), "false");
+  assert.equal(first.childNodes[1].getAttribute("aria-hidden"), "true");
   context.attemptGrades = ["correct"];
   context.practiceTarget = 1;
   vm.runInContext("renderPracticeSummary()", context);
@@ -419,21 +436,18 @@ test("a fingerprint finishing during setup reset cannot restore identity storage
 
 test("feedback layout, miss action, summary, and responsive gesture affordances exist", () => {
   assert.match(app, /transitionend[\s\S]*finishFlip\(flipGeneration\)/);
-  assert.match(app, /rememberLaterButton\.addEventListener\("click", handleRememberLaterAction\)/);
+  assert.match(app, /zone\.addEventListener\("click", handlePracticeGradeAction\)/);
   assert.match(app, /practicePhase = "summary"/);
   assert.match(html, /id="practice-summary"/);
   assert.ok(html.indexOf('id="flashcard"') < html.indexOf('class="session-progress"'));
-  assert.ok(html.indexOf('class="session-progress"') < html.indexOf('id="remember-later-button"'));
-  assert.match(html, /class="remember-later-button" type="button" disabled/);
-  assert.match(html, /<button id="remember-later-button" class="remember-later-button" type="button" disabled>\s*Remember me later\s*<\/button>/);
-  assert.doesNotMatch(html, /remember-later-arrow|remember-later-copy|Drag the revealed card down here/);
+  assert.ok(html.indexOf('id="correctly-guessed-button"') < html.indexOf('id="flashcard"'));
+  assert.ok(html.indexOf('id="flashcard"') < html.indexOf('id="remember-later-button"'));
   assert.doesNotMatch(html, /practice-action-slot/);
   assert.match(styles, /\.session-progress \{ width: 100%; margin-top: 18px; \}/);
-  assert.match(styles, /\.remember-later-button \{[\s\S]*?justify-content: center[\s\S]*?min-height: 144px[\s\S]*?text-align: center/);
+  assert.match(styles, /\.practice-drop-zone \{[^\n]*justify-content: center/);
   assert.match(styles, /\.summary-missed-list \{[^\n]*text-align: center/);
   assert.match(styles, /\.summary-missed-list li \{[^\n]*text-align: center/);
-  assert.match(app, /rememberLaterButton\.disabled = !canRememberLater/);
-  assert.match(app, /--drop-lift/);
+  assert.match(styles, /\.summary-translation\[aria-hidden="true"\] \{ filter: blur\(/);
   assert.doesNotMatch(app, /summaryDetail|incorrect · .* skipped/);
   assert.doesNotMatch(html, /summary-detail|practice-credit/);
   assert.match(html, /<h2 id="summary-missed-title">Failed cards<\/h2>/);
@@ -441,14 +455,12 @@ test("feedback layout, miss action, summary, and responsive gesture affordances 
   assert.match(language, /"Failed cards": "Tarjetas falladas"/);
   assert.match(language, /"No failed cards\.": "No hay tarjetas falladas\."/);
   assert.doesNotMatch(language, /incorrect · .* skipped/);
-  assert.match(app, /setTimeout\(\(\) => finishCorrectConfirmation\(generation\), 510\)/);
-  assert.match(app, /if \(generation !== correctConfirmationGeneration\) return;[\s\S]*?setTimeout\(\(\) => finishCorrectConfirmation\(generation\), 150\);[\s\S]*?\}, 360\)/);
-  assert.match(styles, /reveal-blip 360ms/);
+  assert.match(styles, /miss-pulse 360ms/);
   assert.match(app, /flashcard\.classList\.add\("is-render-reset"\)/);
   assert.match(app, /flashcard\.classList\.remove\("is-render-reset"\);\s*void flashcardInner\.offsetWidth;\s*flashcard\.classList\.add\("is-flipped"\)/);
   assert.match(styles, /\.flashcard\.is-render-reset \.flashcard-inner \{ transition: none; \}/);
   assert.match(styles, /touch-action:\s*none/);
-  assert.match(styles, /\.flashcard\.is-swipe-exit-down/);
+  assert.match(styles, /\.flashcard\.is-correct-exit/);
   assert.match(styles, /button:disabled[^\n]*\n\.flashcard:disabled \{ cursor: default; opacity: 1; \}/);
   assert.doesNotMatch(styles, /\.flashcard\.is-swipe-exit-left, \.flashcard\.is-swipe-exit-right \{ opacity:/);
   assert.doesNotMatch(styles, /@keyframes swipe-enter-from-(left|right) \{ from \{ opacity:/);

@@ -6,7 +6,7 @@ Serve repository root over HTTP, then open `index.html`; direct filesystem openi
 
 ## PWA
 
-`android-pwa/index.html` displays `../index.html` in an iframe and registers `sw.js` with `./` scope. Manifest/icons provide install metadata. `sw.js` currently uses `japanese-cards-pwa-v84`, precaches wrapper/runtime (including the sync client and merge core), catalog/index, and 50/100-card English/Spanish decks. It does not precache the large lookup or all example parts.
+`android-pwa/index.html` displays `../index.html` in an iframe and registers `sw.js` with `./` scope. Manifest/icons provide install metadata. `sw.js` currently uses `japanese-cards-pwa-v85`, precaches wrapper/runtime (including the sync client and merge core), catalog/index, and 50/100-card English/Spanish decks. It does not precache the large lookup or all example parts.
 
 Fetch policy is network-first for cacheable same-origin GET. Authorized and `no-store` requests bypass the service worker. Successful responses are cached; network exceptions fall back to matching cache, with wrapper fallback for navigation. HTTP error responses do not trigger the exception fallback. Activation removes older caches with the app prefix and claims clients. Larger decks/parts can be available after fetch/cache; full offline operation, especially iframe control across service-worker scope, must be checked in a real browser. Existing tests only prove precache paths exist, not complete offline readiness. Review cache version when changing shipped runtime assets.
 
@@ -36,6 +36,8 @@ APK: `android-app/android/app/build/outputs/apk/debug/app-debug.apk`. Gradle ver
 `DeckExportPlugin.java` validates JSON filenames/no path separators, writes UTF-8 Downloads exports, and cleans up partial failures. Android 10+ uses pending MediaStore records without broad storage permission; older versions request storage permission, create a unique numbered filename when needed, and scan the resulting file. App feedback reports denial/write failures. Previous folder-handle settings are discarded by `export-storage.js`.
 
 `DeckSyncBrowserPlugin.java` opens Google consent in Android's external browser. The shared sync client polls the configured Worker for authorization and resumes when the WebView regains focus. See [Drive sync setup](../../sync-server/README.md).
+
+The Android manifest grants `VIBRATE` for the shared practice feedback. Web and Android use `navigator.vibrate` when the browser or WebView exposes it.
 
 ## Evidence
 

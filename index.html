@@ -104,19 +104,28 @@
         </header>
         <div class="practice-content">
           <p id="swipe-reveal-hint" class="swipe-reveal-hint is-hidden" role="status" aria-live="polite">Tap the card to discover its meaning before moving on.</p>
-          <button id="flashcard" class="flashcard" type="button" aria-expanded="false" aria-label="Reveal the answer">
-            <span class="flashcard-inner">
-              <span class="flashcard-face flashcard-front" id="flashcard-front" aria-hidden="false">
-                <span id="prompt-word" class="prompt-word"></span>
-                <span id="reveal-hint" class="reveal-hint">Tap to reveal translation</span>
+          <div id="practice-card-stage" class="practice-card-stage">
+            <button id="correctly-guessed-button" class="practice-drop-zone practice-drop-zone-correct" type="button" disabled>
+              <span class="practice-drop-arrow" aria-hidden="true"></span>
+              <span>Correctly guessed</span>
+            </button>
+            <button id="flashcard" class="flashcard" type="button" aria-expanded="false" aria-label="Reveal the answer">
+              <span class="flashcard-inner">
+                <span class="flashcard-face flashcard-front" id="flashcard-front" aria-hidden="false">
+                  <span id="prompt-word" class="prompt-word"></span>
+                  <span id="reveal-hint" class="reveal-hint">Tap to reveal translation</span>
+                </span>
+                <span class="flashcard-face flashcard-back" id="flashcard-back" aria-hidden="true">
+                  <span id="back-prompt-word" class="prompt-word back-prompt-word"></span>
+                  <span id="answer-word" class="answer-word"></span>
+                </span>
               </span>
-              <span class="flashcard-face flashcard-back" id="flashcard-back" aria-hidden="true">
-                <span id="back-prompt-word" class="prompt-word back-prompt-word"></span>
-                <span id="answer-word" class="answer-word"></span>
-              </span>
-            </span>
-            <span id="drag-miss-hint" class="drag-miss-hint" aria-hidden="true">Remember me later</span>
-          </button>
+            </button>
+            <button id="remember-later-button" class="practice-drop-zone practice-drop-zone-later" type="button" disabled>
+              <span>Remember me later</span>
+              <span class="practice-drop-arrow" aria-hidden="true"></span>
+            </button>
+          </div>
           <div class="session-progress">
             <div id="progress-track" class="progress-track" role="group" aria-label="Session progress. Click a shown dot to review that card.">
               <span class="progress-line" aria-hidden="true"></span>
@@ -126,15 +135,16 @@
             </div>
             <p id="cards-remaining" class="cards-remaining" aria-live="polite"></p>
           </div>
-          <button id="remember-later-button" class="remember-later-button" type="button" disabled>
-            Remember me later
-          </button>
+        </div>
+        <div id="practice-finale" class="practice-finale" aria-hidden="true" hidden>
+          <div class="practice-finale-card">文</div>
         </div>
         <section id="practice-summary" class="practice-summary" aria-labelledby="practice-summary-title" hidden>
           <h1 id="practice-summary-title">Session complete</h1>
           <p id="summary-correct" class="summary-correct"></p>
           <div id="summary-failed-cards">
             <h2 id="summary-missed-title">Failed cards</h2>
+            <p id="summary-translation-hint" class="subtle-text" hidden>Tap a word to show or hide its translation.</p>
             <ul id="summary-missed-list" class="summary-missed-list"></ul>
           </div>
           <button id="summary-back-button" class="primary-button" type="button">Back to main</button>

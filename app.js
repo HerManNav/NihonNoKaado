@@ -128,10 +128,14 @@ const answerWord = document.querySelector("#answer-word");
 const revealHint = document.querySelector("#reveal-hint");
 const flashcardFront = document.querySelector("#flashcard-front");
 const flashcardBack = document.querySelector("#flashcard-back");
-const dragMissHint = document.querySelector("#drag-miss-hint");
-const rememberLaterButton = document.querySelector("#remember-later-button");
+const practiceContent = document.querySelector(".practice-content");
+const practiceCardStage = document.querySelector("#practice-card-stage");
+const correctDropZone = document.querySelector("#correctly-guessed-button");
+const laterDropZone = document.querySelector("#remember-later-button");
+const practiceFinale = document.querySelector("#practice-finale");
 const practiceSummary = document.querySelector("#practice-summary");
 const summaryCorrect = document.querySelector("#summary-correct");
+const summaryTranslationHint = document.querySelector("#summary-translation-hint");
 const summaryMissedList = document.querySelector("#summary-missed-list");
 const practiceAnnouncement = document.querySelector("#practice-announcement");
 const swipeRevealHint = document.querySelector("#swipe-reveal-hint");
@@ -193,13 +197,12 @@ let practicePhase = "guessing";
 let attemptGrades = [];
 let sessionDeckId = null;
 let sessionDirection = "japanese";
-let correctConfirmationTimer = null;
 let practiceAdvanceTimer = null;
-let correctConfirmationGeneration = 0;
 let flipUnlockTimer = null;
 let flipGeneration = 0;
 let practiceAdvanceGeneration = 0;
-let rememberPopupDismissTap = false;
+let gradePopupDismissTap = false;
+let summaryTouch = null;
 let selectedSessionSize = 5;
 let advancingPractice = false;
 let keyboardNavigation = false;
@@ -213,8 +216,6 @@ let activeRomajiToken = null;
 let activePopupMode = null;
 let activePopupPointer = null;
 let wordPopupBlocksCardAdvance = false;
-let lastTappedRomajiToken = null;
-let lastTappedRomajiTokenTimeout = null;
 let lastPointerType = "mouse";
 
 const exampleService = window.JapaneseExampleSuggestions.createService({
@@ -1523,7 +1524,7 @@ function renderPracticeCard(entranceAnimation = "") {
     renderJapaneseWord(backPromptWord, card);
     renderPracticeAnswer(answerWord, card, card.meanings.map((_, index) => index));
   }
-  const showFullCard = isReviewing || practicePhase === "revealed" || practicePhase === "confirmingCorrect";
+  const showFullCard = isReviewing || practicePhase === "revealed";
   answerWord.classList.remove("is-appearing");
   if (isReviewing) answerWord.classList.add("is-appearing");
   flashcard.classList.add("is-render-reset");
@@ -1531,19 +1532,19 @@ function renderPracticeCard(entranceAnimation = "") {
   flashcard.classList.toggle("is-flipped", showFullCard);
   flashcardFront.setAttribute("aria-hidden", String(showFullCard));
   flashcardBack.setAttribute("aria-hidden", String(!showFullCard));
-  flashcard.setAttribute("aria-label", isReviewing ? "Reviewed card" : showFullCard ? "Answer revealed. Select to mark correct." : "Reveal the answer");
-  const canRememberLater = !isReviewing && practicePhase === "revealed";
-  rememberLaterButton.disabled = !canRememberLater;
-  rememberLaterButton.classList.toggle("is-active", canRememberLater);
+  flashcard.setAttribute("aria-label", isReviewing ? "Reviewed card" : showFullCard ? "Answer revealed. Drag up if correct or down to review later." : "Reveal the answer");
+  setGradeZonesEnabled(!isReviewing && practicePhase === "revealed");
+  screens.practice.classList.remove("is-summary");
   practiceSummary.hidden = true;
-  document.querySelector(".practice-content").hidden = false;
+  practiceContent.hidden = false;
+  practiceCardStage.classList.remove("is-guiding-grade");
   swipeRevealHint.classList.add("is-hidden");
   swipeRevealHint.classList.remove("is-fading", "is-attention");
   window.clearTimeout(deniedSwipeFeedbackTimeout);
-  flashcard.classList.remove("is-confirming-correct", "is-correct-hold", "is-advancing", "is-entering", "is-dragging", "is-drag-snap", "is-denied-jitter", "is-swipe-exit-left", "is-swipe-exit-right", "is-swipe-exit-down", "is-swipe-enter-from-left", "is-swipe-enter-from-right");
+  flashcard.classList.remove("is-confirming-miss", "is-correct-exit", "is-dragging", "is-drag-snap", "is-denied-jitter", "is-swipe-exit-left", "is-swipe-exit-right", "is-swipe-enter-from-left", "is-swipe-enter-from-right");
   clearFlashcardDragStyles();
   if (entranceAnimation) flashcard.classList.add(entranceAnimation);
-  flashcard.disabled = practicePhase === "flipping" || practicePhase === "confirmingCorrect" || practicePhase === "committingMiss" || practicePhase === "exiting";
+  flashcard.disabled = practicePhase === "flipping" || practicePhase === "exiting";
   advancingPractice = flashcard.disabled;
   flashcard.setAttribute("aria-expanded", String(showFullCard));
   progressLabel.textContent = `${practiceIndex} of ${practiceTarget} completed`;
@@ -1656,7 +1657,7 @@ function renderSessionProgress() {
   const remaining = total - practiceIndex;
   const progressMarker = document.createElement("span");
   progressMarker.className = "progress-current-marker";
-  progressMarker.textContent = answerRevealed ? "Next" : "Guess";
+  progressMarker.textContent = answerRevealed ? "Grade" : "Guess";
   progressMarker.style.left = `${state.guessPosition}%`;
   progressMarker.setAttribute("aria-hidden", "true");
 
@@ -1711,7 +1712,7 @@ function revealAnswer() {
       swipeRevealHint.classList.remove("is-fading");
     }, 1000);
   }
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+  if (prefersReducedPracticeMotion()) {
     finishFlip(generation);
   } else {
     window.clearTimeout(flipUnlockTimer);
@@ -1731,11 +1732,10 @@ function finishFlip(generation) {
   flashcardFront.setAttribute("aria-hidden", "true");
   flashcardBack.setAttribute("aria-hidden", "false");
   flashcard.setAttribute("aria-expanded", "true");
-  flashcard.setAttribute("aria-label", "Answer revealed. Select to mark correct.");
+  flashcard.setAttribute("aria-label", "Answer revealed. Drag up if correct or down to review later.");
   const entry = practiceDeck[practiceIndex];
   practiceAnnouncement.textContent = sessionDirection === "english" ? entry?.card?.japanese : entry?.meanings?.join("; ");
-  rememberLaterButton.disabled = reviewIndex !== null;
-  rememberLaterButton.classList.toggle("is-active", reviewIndex === null);
+  setGradeZonesEnabled(reviewIndex === null);
   renderSessionProgress();
   window.JapaneseCardsTutorial?.onPracticeReveal?.(practiceIndex);
 }
@@ -1745,15 +1745,33 @@ flashcardInner.addEventListener("transitionend", (event) => {
 });
 
 function cancelPracticeTimers() {
-  correctConfirmationGeneration += 1;
   flipGeneration += 1;
   practiceAdvanceGeneration += 1;
-  window.clearTimeout(correctConfirmationTimer);
   window.clearTimeout(flipUnlockTimer);
   window.clearTimeout(practiceAdvanceTimer);
-  correctConfirmationTimer = null;
   flipUnlockTimer = null;
   practiceAdvanceTimer = null;
+  practiceFinale.hidden = true;
+  flashcardDrag = null;
+  summaryTouch = null;
+}
+
+function schedulePracticeAdvance(callback, delay) {
+  const generation = ++practiceAdvanceGeneration;
+  practiceAdvanceTimer = window.setTimeout(() => {
+    if (generation !== practiceAdvanceGeneration || screens.practice.hidden) return;
+    practiceAdvanceTimer = null;
+    callback();
+  }, delay);
+}
+
+function setGradeZonesEnabled(enabled) {
+  correctDropZone.disabled = !enabled;
+  laterDropZone.disabled = !enabled;
+}
+
+function prefersReducedPracticeMotion() {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
 function commitCurrentGrade(grade) {
@@ -1768,64 +1786,36 @@ function commitCurrentGrade(grade) {
   return true;
 }
 
-function confirmCurrentCorrect() {
-  if (!commitCurrentGrade("correct")) return;
-  practicePhase = "confirmingCorrect";
-  advancingPractice = true;
-  flashcard.disabled = true;
-  rememberLaterButton.disabled = true;
-  rememberLaterButton.classList.remove("is-active");
-  flashcard.setAttribute("aria-label", "Marked correct");
-  const generation = ++correctConfirmationGeneration;
-  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (reducedMotion) {
-    flashcard.classList.add("is-correct-hold");
-    correctConfirmationTimer = window.setTimeout(() => finishCorrectConfirmation(generation), 510);
-  } else {
-    flashcard.classList.remove("is-correct-hold", "is-confirming-correct");
-    void flashcard.offsetWidth;
-    flashcard.classList.add("is-confirming-correct");
-    correctConfirmationTimer = window.setTimeout(() => {
-      if (generation !== correctConfirmationGeneration) return;
-      flashcard.classList.remove("is-confirming-correct");
-      flashcard.classList.add("is-correct-hold");
-      correctConfirmationTimer = window.setTimeout(() => finishCorrectConfirmation(generation), 150);
-    }, 360);
-  }
-}
-
-function finishCorrectConfirmation(generation) {
-  if (generation !== correctConfirmationGeneration || practicePhase !== "confirmingCorrect") return;
-  correctConfirmationTimer = null;
-  flashcard.classList.remove("is-correct-hold");
-  practicePhase = "revealed";
-  advancingPractice = false;
-  advancePractice();
-}
-
-function commitCurrentMiss() {
-  if (!commitCurrentGrade("incorrect")) return false;
-  practicePhase = "committingMiss";
-  advancingPractice = true;
-  flashcard.disabled = true;
-  rememberLaterButton.disabled = true;
-  rememberLaterButton.classList.remove("is-active");
-  flashcard.classList.remove("is-dragging", "is-drag-snap");
-  clearFlashcardDragStyles();
-  flashcard.classList.add("is-swipe-exit-down");
+function gradePracticeCard(grade) {
+  if (!commitCurrentGrade(grade)) return false;
+  const correct = grade === "correct";
+  const reducedMotion = prefersReducedPracticeMotion();
   practicePhase = "exiting";
-  const generation = ++practiceAdvanceGeneration;
-  practiceAdvanceTimer = window.setTimeout(() => {
-    if (generation !== practiceAdvanceGeneration || screens.practice.hidden) return;
-    practiceAdvanceTimer = null;
-    finishPracticeAdvance();
-  }, 190);
+  advancingPractice = true;
+  flashcardDrag = null;
+  flashcard.disabled = true;
+  setGradeZonesEnabled(false);
+  practiceCardStage.classList.remove("is-guiding-grade");
+  correctDropZone.classList.remove("is-drop-approaching");
+  laterDropZone.classList.remove("is-drop-approaching");
+  flashcard.classList.remove("is-dragging", "is-drag-snap", "is-denied-jitter");
+  navigator.vibrate?.(correct ? [110, 45, 35] : 35);
+  if (correct) {
+    flashcard.classList.add("is-correct-exit");
+    schedulePracticeAdvance(finishPracticeAdvance, reducedMotion ? 190 : 330);
+  } else {
+    flashcard.classList.add("is-drag-snap", "is-confirming-miss");
+    schedulePracticeAdvance(() => {
+      flashcard.classList.remove("is-drag-snap");
+      flashcard.classList.add("is-swipe-exit-left");
+      schedulePracticeAdvance(finishPracticeAdvance, reducedMotion ? 0 : 190);
+    }, reducedMotion ? 150 : 510);
+  }
   return true;
 }
 
 function reviewPracticeCard(index) {
   if (advancingPractice || !shownPracticeIndices.has(index)) return;
-  if (correctConfirmationTimer !== null) cancelPracticeTimers();
   reviewIndex = index === practiceIndex ? null : index;
   renderPracticeCard();
 }
@@ -1837,13 +1827,15 @@ function advanceReview(entranceAnimation = "") {
 }
 
 function handleFlashcardAction() {
-  if (flashcard.disabled || practicePhase === "flipping" || practicePhase === "confirmingCorrect" || practicePhase === "committingMiss" || practicePhase === "exiting" || practicePhase === "summary") return;
-  if (reviewIndex !== null) {
-    transitionFlashcardSwipe(-1, () => advanceReview("is-swipe-enter-from-right"));
-  } else if (practicePhase === "revealed") {
-    confirmCurrentCorrect();
-  } else {
+  if (flashcard.disabled || reviewIndex !== null) return;
+  if (practicePhase === "guessing") {
     revealAnswer();
+  } else if (practicePhase === "revealed") {
+    flashcard.classList.remove("is-denied-jitter");
+    practiceCardStage.classList.remove("is-guiding-grade");
+    void flashcard.offsetWidth;
+    flashcard.classList.add("is-denied-jitter");
+    practiceCardStage.classList.add("is-guiding-grade");
   }
 }
 
@@ -1851,7 +1843,12 @@ function finishPracticeAdvance(entranceAnimation = "is-swipe-enter-from-right") 
   if (window.JapaneseCardsTutorial?.beforePracticeAdvance?.(() => finishPracticeAdvance(entranceAnimation))) return;
   if (practiceIndex === practiceTarget - 1) {
     progressLabel.textContent = `${practiceTarget} of ${practiceTarget} completed`;
-    renderPracticeSummary();
+    if (prefersReducedPracticeMotion()) {
+      renderPracticeSummary();
+    } else {
+      practiceFinale.hidden = false;
+      schedulePracticeAdvance(renderPracticeSummary, 760);
+    }
     return;
   }
   practiceIndex += 1;
@@ -1870,6 +1867,7 @@ function renderPracticeSummary() {
   summaryCorrect.textContent = `${correct} / ${practiceTarget} correct`;
   summaryMissedList.replaceChildren();
   const missed = attemptGrades.flatMap((grade, index) => grade === "incorrect" ? [{ entry: practiceDeck[index], index }] : []);
+  summaryTranslationHint.hidden = missed.length === 0;
   if (!missed.length) {
     const item = document.createElement("li");
     item.textContent = "No failed cards.";
@@ -1881,36 +1879,80 @@ function renderPracticeSummary() {
       const answer = sessionDirection === "english" ? `${card.japanese} (${card.hiragana})` : card.meanings.join(" · ");
       const item = document.createElement("li");
       item.dataset.attemptIndex = String(index);
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "summary-translation-toggle";
+      toggle.setAttribute("aria-expanded", "false");
       const promptNode = document.createElement("strong");
       promptNode.textContent = prompt;
       const answerNode = document.createElement("span");
       answerNode.textContent = answer;
-      item.append(promptNode, answerNode);
+      answerNode.className = "summary-translation";
+      answerNode.id = `summary-translation-${index}`;
+      answerNode.setAttribute("aria-hidden", "true");
+      toggle.setAttribute("aria-controls", answerNode.id);
+      toggle.append(promptNode, answerNode);
+      item.append(toggle);
       summaryMissedList.append(item);
     });
   }
-  document.querySelector(".practice-content").hidden = true;
+  practiceContent.hidden = true;
+  screens.practice.classList.add("is-summary");
   practiceSummary.hidden = false;
-  rememberLaterButton.disabled = true;
-  rememberLaterButton.classList.remove("is-active");
+  summaryMissedList.scrollTop = 0;
+  navigator.vibrate?.(180);
   window.JapaneseCardsTutorial?.onPracticeSummary?.();
 }
 
-function advancePractice() {
-  if (advancingPractice || reviewIndex !== null) return;
-  practicePhase = "exiting";
-  transitionFlashcardSwipe(-1, () => finishPracticeAdvance());
+function toggleSummaryTranslation(button) {
+  const expanded = button.getAttribute("aria-expanded") !== "true";
+  button.setAttribute("aria-expanded", String(expanded));
+  button.querySelector(".summary-translation").setAttribute("aria-hidden", String(!expanded));
+}
+
+function startSummaryTouch(event) {
+  const touch = event.touches[0];
+  if (event.touches.length !== 1) {
+    summaryTouch = null;
+    return;
+  }
+  summaryTouch = {
+    id: touch.identifier,
+    x: touch.clientX,
+    y: touch.clientY,
+    lastRow: event.target.closest(".summary-translation-toggle"),
+    swept: false,
+    visited: new Set(),
+  };
+}
+
+function moveSummaryTouch(event) {
+  if (!summaryTouch || event.touches.length !== 1) return;
+  const touch = event.touches[0];
+  if (touch.identifier !== summaryTouch.id) return;
+  if (Math.hypot(touch.clientX - summaryTouch.x, touch.clientY - summaryTouch.y) < 8 && !summaryTouch.swept) return;
+  summaryTouch.swept = true;
+  const row = document.elementFromPoint(touch.clientX, touch.clientY)?.closest(".summary-translation-toggle");
+  for (const button of [summaryTouch.lastRow, row]) {
+    if (!button || summaryTouch.visited.has(button)) continue;
+    toggleSummaryTranslation(button);
+    summaryTouch.visited.add(button);
+  }
+  summaryTouch.lastRow = row;
+}
+
+function endSummaryTouch(event) {
+  if (summaryTouch?.swept && event.cancelable) event.preventDefault();
+  summaryTouch = null;
 }
 
 function clearFlashcardDragStyles() {
   flashcard.style.removeProperty("--drag-x");
   flashcard.style.removeProperty("--drag-y");
   flashcard.style.removeProperty("--drag-rotation");
-  flashcard.style.removeProperty("--drag-opacity");
-  flashcard.style.removeProperty("--drag-miss-opacity");
   flashcard.style.removeProperty("--flashcard-drag-bg");
-  rememberLaterButton.style.removeProperty("--drop-lift");
-  rememberLaterButton.classList.remove("is-drop-approaching");
+  correctDropZone.classList.remove("is-drop-approaching");
+  laterDropZone.classList.remove("is-drop-approaching");
 }
 
 function resetFlashcardDrag() {
@@ -1924,51 +1966,46 @@ function resetFlashcardDrag() {
 function startFlashcardDrag(event) {
   if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0) || advancingPractice) return;
   lastPointerType = event.pointerType;
-  flashcard.classList.remove("is-entering", "is-swipe-enter-from-left", "is-swipe-enter-from-right", "is-drag-snap");
+  window.clearTimeout(deniedSwipeFeedbackTimeout);
+  const rect = flashcard.getBoundingClientRect();
   flashcardDrag = {
     pointerId: event.pointerId,
-    pointerType: event.pointerType,
     startTarget: event.target,
     startX: event.clientX,
     startY: event.clientY,
-    deltaX: 0,
-    deltaY: 0,
+    width: rect.width || 320,
+    gradeThreshold: flashcardGradeThreshold(rect),
     axis: null,
     dragging: false,
   };
-  flashcard.setPointerCapture(event.pointerId);
 }
 
 function moveFlashcardDrag(event) {
   if (!flashcardDrag || event.pointerId !== flashcardDrag.pointerId) return;
   const deltaX = event.clientX - flashcardDrag.startX;
   const deltaY = event.clientY - flashcardDrag.startY;
-  flashcardDrag.deltaX = deltaX;
-  flashcardDrag.deltaY = deltaY;
   if (!flashcardDrag.axis) {
     if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 8) return;
     if (Math.abs(deltaX) >= Math.abs(deltaY)) flashcardDrag.axis = "horizontal";
-    else if (reviewIndex === null && practicePhase === "revealed" && deltaY > 0) flashcardDrag.axis = "vertical";
+    else if (reviewIndex === null && practicePhase === "revealed") flashcardDrag.axis = "vertical";
     else return;
     flashcardDrag.dragging = true;
+    flashcard.setPointerCapture(event.pointerId);
+    flashcard.classList.remove("is-swipe-enter-from-left", "is-swipe-enter-from-right", "is-drag-snap", "is-denied-jitter");
+    practiceCardStage.classList.remove("is-guiding-grade");
     flashcard.classList.add("is-dragging");
   }
-  if (event.cancelable) event.preventDefault();
-  const rect = flashcard.getBoundingClientRect();
-  const width = rect.width || 320;
-  const horizontalRatio = deltaX / width;
+  const horizontalRatio = deltaX / flashcardDrag.width;
   if (flashcardDrag.axis === "horizontal") {
     flashcard.style.setProperty("--drag-x", `${deltaX}px`);
     flashcard.style.setProperty("--drag-rotation", `${Math.max(-9, Math.min(9, horizontalRatio * 16))}deg`);
   } else {
-    const threshold = Math.max(80, (rect.height || 280) * 0.22);
-    const ratio = Math.max(0, Math.min(1, deltaY / threshold));
+    const ratio = Math.min(1, Math.abs(deltaY) / flashcardDrag.gradeThreshold);
     flashcard.style.setProperty("--drag-y", `${deltaY}px`);
-    flashcard.style.setProperty("--drag-opacity", String(Math.max(0.48, 1 - ratio * 0.45)));
-    flashcard.style.setProperty("--drag-miss-opacity", String(ratio));
-    flashcard.style.setProperty("--flashcard-drag-bg", `rgba(194, 54, 47, ${ratio * 0.3})`);
-    rememberLaterButton.style.setProperty("--drop-lift", `${Math.min(deltaY * 0.45, 38)}px`);
-    rememberLaterButton.classList.toggle("is-drop-approaching", ratio > 0.08);
+    const tint = deltaY < 0 ? "202, 228, 193" : "239, 191, 184";
+    flashcard.style.setProperty("--flashcard-drag-bg", `rgba(${tint}, ${ratio * 0.54})`);
+    correctDropZone.classList.toggle("is-drop-approaching", deltaY < 0 && ratio > 0.15);
+    laterDropZone.classList.toggle("is-drop-approaching", deltaY > 0 && ratio > 0.15);
     return;
   }
   if (reviewIndex === null && practicePhase === "guessing" && deltaX < 0) {
@@ -1979,32 +2016,26 @@ function moveFlashcardDrag(event) {
   }
 }
 
+function flashcardGradeThreshold(rect) {
+  return Math.min(100, Math.max(64, rect.height * 0.22));
+}
+
 function transitionFlashcardSwipe(direction, updateCard) {
   if (advancingPractice) return false;
   advancingPractice = true;
   flashcard.disabled = true;
-  rememberLaterButton.disabled = true;
-  rememberLaterButton.classList.remove("is-active");
-  flashcard.classList.remove("is-dragging", "is-drag-snap", "is-entering", "is-swipe-enter-from-left", "is-swipe-enter-from-right");
+  setGradeZonesEnabled(false);
+  flashcard.classList.remove("is-dragging", "is-drag-snap", "is-swipe-enter-from-left", "is-swipe-enter-from-right");
   clearFlashcardDragStyles();
   flashcard.classList.add(direction < 0 ? "is-swipe-exit-left" : "is-swipe-exit-right");
-  const generation = ++practiceAdvanceGeneration;
-  practiceAdvanceTimer = window.setTimeout(() => {
-    if (generation !== practiceAdvanceGeneration || screens.practice.hidden) return;
-    practiceAdvanceTimer = null;
-    updateCard();
-  }, 190);
+  schedulePracticeAdvance(updateCard, prefersReducedPracticeMotion() ? 0 : 190);
   return true;
 }
 
 function navigateWithFlashcardSwipe(direction) {
   if (direction < 0) {
-    if (reviewIndex === null && practicePhase !== "revealed") return false;
-    if (reviewIndex !== null) {
-      if (reviewIndex >= practiceIndex) return false;
-      return transitionFlashcardSwipe(direction, () => advanceReview("is-swipe-enter-from-right"));
-    }
-    return transitionFlashcardSwipe(direction, () => finishPracticeAdvance());
+    if (reviewIndex === null || reviewIndex >= practiceIndex) return false;
+    return transitionFlashcardSwipe(direction, () => advanceReview("is-swipe-enter-from-right"));
   }
 
   const currentIndex = reviewIndex ?? practiceIndex;
@@ -2024,20 +2055,19 @@ function showSwipeDeniedFeedback() {
   deniedSwipeFeedbackTimeout = window.setTimeout(() => {
     flashcard.classList.remove("is-drag-snap");
     flashcard.classList.add("is-denied-jitter");
-    window.setTimeout(() => flashcard.classList.remove("is-denied-jitter"), 320);
   }, 185);
 }
 
 function endFlashcardDrag(event) {
   if (!flashcardDrag || event.pointerId !== flashcardDrag.pointerId) return;
-  const { dragging, deltaX, deltaY, axis, startTarget, pointerType } = flashcardDrag;
+  const { dragging, startX, startY, axis, startTarget, width, gradeThreshold } = flashcardDrag;
   flashcardDrag = null;
   const startedOnRomajiToken = startTarget instanceof Element && startTarget.closest(".romaji-token");
+  const deltaX = event.clientX - startX;
+  const deltaY = event.clientY - startY;
   if (!dragging) {
-    if (pointerType !== "mouse" && (answerRevealed || reviewIndex !== null)) {
-      lastTappedRomajiToken = startedOnRomajiToken || null;
-      window.clearTimeout(lastTappedRomajiTokenTimeout);
-      lastTappedRomajiTokenTimeout = window.setTimeout(() => { lastTappedRomajiToken = null; }, 500);
+    if (event.pointerType === "touch" && Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 8) {
+      handleFlashcardTap(event, startedOnRomajiToken);
     }
     return;
   }
@@ -2055,25 +2085,14 @@ function endFlashcardDrag(event) {
   window.clearTimeout(suppressFlashcardClickTimeout);
   suppressFlashcardClickTimeout = window.setTimeout(() => { suppressFlashcardClick = false; }, 0);
 
-  const width = flashcard.getBoundingClientRect().width || 320;
-  const rect = flashcard.getBoundingClientRect();
   const horizontalThreshold = Math.max(60, width * 0.18);
-  const verticalThreshold = Math.max(80, (rect.height || 280) * 0.22);
   if (axis === "vertical") {
-    if (deltaY >= verticalThreshold && commitCurrentMiss()) return;
+    if (Math.abs(deltaY) >= gradeThreshold && gradePracticeCard(deltaY < 0 ? "correct" : "incorrect")) return;
     resetFlashcardDrag();
     return;
   }
   if (axis === "horizontal" && Math.abs(deltaX) >= horizontalThreshold && deltaX < 0 && reviewIndex === null && practicePhase === "guessing") {
     showSwipeDeniedFeedback();
-    return;
-  }
-  if (axis === "horizontal" && Math.abs(deltaX) >= horizontalThreshold && deltaX < 0 && reviewIndex === null && practicePhase === "revealed") {
-    flashcard.classList.remove("is-dragging", "is-drag-snap");
-    clearFlashcardDragStyles();
-    if (!commitCurrentGrade("correct")) return;
-    practicePhase = "exiting";
-    transitionFlashcardSwipe(-1, () => finishPracticeAdvance());
     return;
   }
   if (axis === "horizontal" && Math.abs(deltaX) >= horizontalThreshold && navigateWithFlashcardSwipe(deltaX < 0 ? -1 : 1)) return;
@@ -2094,16 +2113,22 @@ function cancelFlashcardDrag(event) {
 }
 
 function handleFlashcardClick(event) {
+  // Touch taps run on pointerup so the next card responds even if a swipe suppresses the click.
+  if (event.pointerType === "touch" || (!event.pointerType && lastPointerType === "touch" && event.detail > 0)) {
+    event.stopPropagation();
+    return;
+  }
   if (suppressFlashcardClick) {
     suppressFlashcardClick = false;
     window.clearTimeout(suppressFlashcardClickTimeout);
     event.preventDefault();
     return;
   }
-  const clickedToken = event.target instanceof Element ? event.target.closest(".romaji-token") : null;
-  const token = clickedToken || lastTappedRomajiToken;
-  lastTappedRomajiToken = null;
-  window.clearTimeout(lastTappedRomajiTokenTimeout);
+  const token = event.target instanceof Element ? event.target.closest(".romaji-token") : null;
+  handleFlashcardTap(event, token);
+}
+
+function handleFlashcardTap(event, token) {
   if (wordPopupBlocksCardAdvance && !token) {
     wordPopupBlocksCardAdvance = false;
     hideWordTranslationPopup();
@@ -2122,17 +2147,16 @@ function handleFlashcardClick(event) {
   handleFlashcardAction();
 }
 
-function handleRememberLaterAction(event) {
-  if (rememberLaterButton.disabled || reviewIndex !== null || practicePhase !== "revealed") return;
-  const dismissOnly = rememberPopupDismissTap || wordPopupBlocksCardAdvance || !wordTranslationPopup.hidden;
-  rememberPopupDismissTap = false;
+function handlePracticeGradeAction(event) {
+  const dismissOnly = gradePopupDismissTap || wordPopupBlocksCardAdvance || !wordTranslationPopup.hidden;
+  gradePopupDismissTap = false;
   if (dismissOnly) {
     wordPopupBlocksCardAdvance = false;
     hideWordTranslationPopup();
     event.preventDefault();
     return;
   }
-  commitCurrentMiss();
+  gradePracticeCard(event.currentTarget === correctDropZone ? "correct" : "incorrect");
 }
 
 flashcard.addEventListener("pointerover", (event) => {
@@ -2831,21 +2855,47 @@ cardForm.addEventListener("input", () => refreshExampleFields(cardForm));
 englishMeanings.querySelectorAll(".meaning-entry-group").forEach(group => setupExampleFields(group));
 
 flashcard.addEventListener("pointerdown", startFlashcardDrag);
-flashcard.addEventListener("pointermove", moveFlashcardDrag);
-flashcard.addEventListener("pointerup", endFlashcardDrag);
-flashcard.addEventListener("pointercancel", cancelFlashcardDrag);
-flashcard.addEventListener("click", handleFlashcardClick);
-rememberLaterButton.addEventListener("pointerdown", () => {
-  rememberPopupDismissTap = wordPopupBlocksCardAdvance || !wordTranslationPopup.hidden;
+document.addEventListener("pointermove", moveFlashcardDrag);
+document.addEventListener("pointerup", endFlashcardDrag);
+document.addEventListener("pointercancel", cancelFlashcardDrag);
+flashcard.addEventListener("lostpointercapture", event => {
+  if (event.target === flashcard) cancelFlashcardDrag(event);
 });
-rememberLaterButton.addEventListener("pointercancel", () => { rememberPopupDismissTap = false; });
-rememberLaterButton.addEventListener("click", handleRememberLaterAction);
+flashcard.addEventListener("click", handleFlashcardClick);
+for (const zone of [correctDropZone, laterDropZone]) {
+  zone.addEventListener("pointerdown", () => {
+    gradePopupDismissTap = wordPopupBlocksCardAdvance || !wordTranslationPopup.hidden;
+  });
+  zone.addEventListener("pointercancel", () => { gradePopupDismissTap = false; });
+  zone.addEventListener("click", handlePracticeGradeAction);
+}
+summaryMissedList.addEventListener("click", event => {
+  const button = event.target.closest(".summary-translation-toggle");
+  if (button) toggleSummaryTranslation(button);
+});
+summaryMissedList.addEventListener("touchstart", startSummaryTouch, { passive: true });
+summaryMissedList.addEventListener("touchmove", moveSummaryTouch, { passive: true });
+summaryMissedList.addEventListener("touchend", endSummaryTouch);
+summaryMissedList.addEventListener("touchcancel", () => { summaryTouch = null; });
 document.querySelector("#summary-back-button").addEventListener("click", () => showScreen("home"));
 
 document.addEventListener("keydown", (event) => {
-  if (event.code !== "Space" || screens.practice.hidden) return;
+  if (screens.practice.hidden) return;
   const target = event.target;
-  if (target instanceof Element && target.closest("button, input, textarea, select, a, [contenteditable='true']")) return;
+  const interactive = target instanceof Element && target.closest("button, input, textarea, select, a, [contenteditable='true']");
+  if ((event.key === "ArrowUp" || event.key === "ArrowDown") && practicePhase === "revealed"
+      && reviewIndex === null && (!interactive || interactive === flashcard)) {
+    event.preventDefault();
+    if (event.repeat) return;
+    if (wordPopupBlocksCardAdvance || !wordTranslationPopup.hidden) {
+      wordPopupBlocksCardAdvance = false;
+      hideWordTranslationPopup();
+      return;
+    }
+    gradePracticeCard(event.key === "ArrowUp" ? "correct" : "incorrect");
+    return;
+  }
+  if (event.code !== "Space" || interactive || event.repeat) return;
   event.preventDefault();
   handleFlashcardAction();
 });

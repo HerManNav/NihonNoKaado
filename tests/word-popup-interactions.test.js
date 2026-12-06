@@ -148,7 +148,7 @@ function makeSession({ realLookup = false, fetchLookup = false, savedCards = nul
   context.lookupData = fetchLookup ? null : realLookup
     ? JSON.parse(gunzipSync(fs.readFileSync(path.join(ROOT, "decks/romaji-english-jmdict-2026-11-02.json.gz"))))
     : { format: 5 };
-  vm.runInContext("romajiLookup = lookupData; practiceTarget = 1; practiceIndex = 0; answerRevealed = true", context);
+  vm.runInContext('romajiLookup = lookupData; practiceTarget = 1; practiceIndex = 0; answerRevealed = true; practicePhase = "revealed"', context);
   const card = {
     japanese: "shita", hiragana: "した", meanings: ["did"],
     examples: [{ romaji: "benkyou shita.", hiragana: "べんきょうした。", english: "I studied." }],
@@ -351,14 +351,15 @@ test("mobile tap anchors the popup above the word without advancing the card", a
   const down = pointer(token, "touch", 130, 193);
   flashcard.emit("pointerdown", down);
   document.emit("pointerdown", down);
-  flashcard.emit("pointerup", pointer(flashcard, "touch", 130, 193));
+  const up = pointer(flashcard, "touch", 130, 193);
+  document.emit("pointerup", up);
   const click = pointer(flashcard, "touch", 130, 193);
   flashcard.emit("click", click);
   await settlePopup();
   assert.equal(popup.hidden, false);
   assert.deepEqual(popup.children.map((line) => line.textContent), ["did"]);
   assert.equal(popup.style.left, "135px");
-  assert.equal(click.defaultPrevented, true);
+  assert.equal(up.defaultPrevented, true);
   assert.equal(click.propagationStopped, true);
   assert.equal(vm.runInContext("advancingPractice", context), false);
   assert.equal(vm.runInContext("answerRevealed", context), true);
@@ -367,7 +368,7 @@ test("mobile tap anchors the popup above the word without advancing the card", a
   assert.match(css, /\.flashcard\s*\{[^}]*-webkit-tap-highlight-color:\s*transparent/);
 });
 
-test("mobile word taps use the fallback token, dismiss before advancing, and keep another word locked", async () => {
+test("mobile word taps use the starting token and blank taps dismiss the popup before showing guidance", async () => {
   const { context, document, flashcard, answer, popup } = makeSession();
   context.card.examples[0].wordMeanings = [
     { romaji: "benkyou", meaning: "study" }, { romaji: "shita", meaning: "did" },
@@ -379,11 +380,12 @@ test("mobile word taps use the fallback token, dismiss before advancing, and kee
     const down = pointer(startTarget, "touch", 130, 193);
     flashcard.emit("pointerdown", down);
     document.emit("pointerdown", down);
-    flashcard.emit("pointerup", pointer(flashcard, "touch", 130, 193));
-    // Some mobile WebViews retarget the synthesized click to the card itself.
+    const up = pointer(flashcard, "touch", 130, 193);
+    document.emit("pointerup", up);
+    // The click can be retargeted to the card and must not run a second action.
     const click = pointer(flashcard, "touch", 130, 193);
     flashcard.emit("click", click);
-    return click;
+    return up;
   }
 
   mobileTap(firstToken);
@@ -405,10 +407,10 @@ test("mobile word taps use the fallback token, dismiss before advancing, and kee
   assert.equal(vm.runInContext("advancingPractice", context), false);
   assert.equal(vm.runInContext("practiceIndex", context), 0);
 
-  const advanceClick = mobileTap(flashcard);
-  assert.equal(advanceClick.defaultPrevented, false);
-  assert.equal(vm.runInContext("advancingPractice", context), true);
-  assert.equal(vm.runInContext("practiceIndex", context), 0, "the transition callback has not run yet");
+  mobileTap(flashcard);
+  assert.equal(document.querySelector("#practice-card-stage").classList.contains("is-guiding-grade"), true);
+  assert.equal(vm.runInContext("advancingPractice", context), false);
+  assert.equal(vm.runInContext("practiceIndex", context), 0);
 });
 
 test("an outside tap and a new card each dismiss the popup", async () => {
@@ -431,7 +433,7 @@ test("an outside tap and a new card each dismiss the popup", async () => {
 test("a word on an unrevealed card reveals the answer before lookup is available", async () => {
   const { context, flashcard, prompt, popup } = makeSession();
   const token = prompt.children[0].children[0];
-  vm.runInContext("answerRevealed = false", context);
+  vm.runInContext('answerRevealed = false; practicePhase = "guessing"', context);
   flashcard.emit("pointerover", pointer(token, "mouse", 120, 190));
   await settlePopup();
   assert.equal(popup.hidden, true);

@@ -69,7 +69,7 @@
     { target: "#flashcard", action: "reveal", title: ["Reveal the answer", "Muestra la respuesta"],
       body: ["Guess the meaning, then click the card to reveal it.", "Adivina el significado y pulsa la tarjeta para verlo."] },
     { target: "#flashcard", action: "grade", title: ["How did you do?", "¿Cómo te fue?"],
-      body: ["Didn't get it? Drag the card down. Got it right? Click the card.", "¿No acertaste? Arrastra la tarjeta hacia abajo. ¿Acertaste? Pulsa la tarjeta."] },
+      body: ["Drag the card up if you got it right, or down to see it again later.", "Arrastra la tarjeta hacia arriba si acertaste o hacia abajo para volver a verla más tarde."] },
     { target: "#flashcard", title: ["Finish the session", "Completa la sesión"],
       body: ["Keep revealing and grading until you've finished all five cards.", "Sigue mostrando y evaluando las tarjetas hasta completar las cinco."] },
     { target: "#answer-word .practice-example", lookup: true, placement: "card-top-right", title: ["Explore the example", "Explora el ejemplo"],
@@ -159,7 +159,7 @@
 
   function position() {
     frame = 0;
-    if (!active) return;
+    if (!active || passive) return;
     const resolved = resolveTarget();
     if (resolved !== target) {
       target = resolved;
@@ -374,6 +374,7 @@
     passive = true;
     overlay.hidden = true;
     restoreInert();
+    document.documentElement.classList.remove("tutorial-lookup");
     sessionSkip.textContent = text("Skip tutorial", "Omitir tutorial");
     sessionControls.hidden = false;
     select("#flashcard").focus({ preventScroll: true });
@@ -543,7 +544,9 @@
     if (step().action === "click") target?.click();
     else if (step().action === "tab") next();
     else if (step().action === "start") select("#start-button").click();
-    else if (step().action === "reveal" || step().action === "grade") {
+    else if (step().action === "grade") {
+      gradePracticeCard("correct");
+    } else if (step().action === "reveal") {
       wordPopupBlocksCardAdvance = false;
       hideWordTranslationPopup();
       handleFlashcardAction();

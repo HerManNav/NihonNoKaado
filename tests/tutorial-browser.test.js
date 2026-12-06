@@ -38,9 +38,9 @@ test.after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
 });
 
-async function session(t, { language, seen = false, saved = false, mobile = false, failCatalog = false } = {}) {
+async function session(t, { language, seen = false, saved = false, mobile = false, failCatalog = false, reducedMotion = "reduce" } = {}) {
   const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1100, height: 800 },
-    isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce" });
+    isMobile: mobile, hasTouch: mobile, reducedMotion });
   t.after(() => context.close());
   // Seed only the initial navigation. Reload must exercise the application's own persisted marker.
   await context.addInitScript(({ language, seen, saved, savedCard, origin }) => {
@@ -232,17 +232,88 @@ async function deckTools(page) {
 }
 
 async function gradeCard(page, grade) {
-  if (grade === "correct") await page.locator("#flashcard").click({ position: { x: 16, y: 20 } });
-  else {
-    const bounds = await page.locator("#flashcard").boundingBox();
-    const x = bounds.x + 24;
-    const y = bounds.y + 24;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y + Math.max(130, bounds.height * .3), { steps: 10 });
-    await page.mouse.up();
-  }
+  const card = page.locator("#flashcard");
+  await card.scrollIntoViewIfNeeded();
+  const bounds = await card.boundingBox();
+  const x = bounds.x + 24;
+  const y = bounds.y + bounds.height / 2;
+  const distance = grade === "correct" ? -115 : 115;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + distance, { steps: 10 });
+  await page.mouse.up();
 }
+
+async function touchTrail(cdp, points) {
+  for (const [index, point] of points.entries()) {
+    await cdp.send("Input.dispatchTouchEvent", { type: index === 0 ? "touchStart" : "touchMove", touchPoints: [point] });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+test("touch grades both directions and sweeps hidden translations in the results", { skip: !chromium }, async t => {
+  const page = await session(t, { language: "en", seen: true, saved: true, mobile: true, reducedMotion: "no-preference" });
+  page.setDefaultTimeout(6000);
+  const cdp = await page.context().newCDPSession(page);
+  const card = page.locator("#flashcard");
+  await page.evaluate(() => {
+    window.practiceVibrations = [];
+    navigator.vibrate = pattern => window.practiceVibrations.push(pattern);
+  });
+  await page.locator("#start-button").tap();
+  await card.waitFor({ state: "visible" });
+  for (const [index, grade] of ["correct", "incorrect", "incorrect", "incorrect", "correct"].entries()) {
+    await card.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+    const tapBounds = await card.boundingBox();
+    const tapPoint = { x: Math.round(tapBounds.x + 24), y: Math.round(tapBounds.y + 24) };
+    await page.waitForFunction(({ x, y }) => document.elementFromPoint(x, y)?.closest("#flashcard"), tapPoint);
+    await touchTrail(cdp, [tapPoint]);
+    await page.waitForFunction(() => practicePhase === "revealed");
+    if (index === 0) {
+      await touchTrail(cdp, [tapPoint]);
+      assert.equal(await card.evaluate(node => node.classList.contains("is-denied-jitter")), true);
+      assert.equal(await page.evaluate(() => attemptGrades[0]), null);
+    }
+    const bounds = await card.boundingBox();
+    const x = Math.round(bounds.x + 24);
+    const y = Math.round(bounds.y + bounds.height / 2);
+    const direction = grade === "correct" ? -1 : 1;
+    await touchTrail(cdp, [0, 40, 80, 120].map(distance => ({ x, y: y + direction * distance })));
+    await page.waitForFunction(index => attemptGrades[index] !== null, index);
+    assert.equal(await page.evaluate(index => attemptGrades[index], index), grade);
+    const animation = grade === "correct" ? "is-correct-exit" : "is-confirming-miss";
+    assert.equal(await card.evaluate((node, animation) => node.classList.contains(animation), animation), true);
+    if (index < 4) await page.waitForFunction(index => practiceIndex === index + 1, index);
+  }
+  await page.locator("#practice-finale").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#practice-summary").isVisible(), false);
+  await page.locator("#practice-summary").waitFor({ state: "visible" });
+  assert.deepEqual(await page.evaluate(() => window.practiceVibrations), [[110, 45, 35], 35, 35, 35, [110, 45, 35], 180]);
+
+  const list = page.locator("#summary-missed-list");
+  const rows = list.locator(".summary-translation-toggle");
+  assert.equal(await list.evaluate(node => node.scrollHeight > node.clientHeight), false);
+  assert.deepEqual(await rows.evaluateAll(nodes => nodes.map(node => node.getAttribute("aria-expanded"))), ["false", "false", "false"]);
+  const points = await rows.evaluateAll(nodes => nodes.map(node => {
+    const rect = node.getBoundingClientRect();
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+  }));
+  await touchTrail(cdp, points);
+  assert.deepEqual(await rows.evaluateAll(nodes => nodes.map(node => node.getAttribute("aria-expanded"))), ["true", "true", "true"]);
+  await rows.first().tap();
+  assert.equal(await rows.first().getAttribute("aria-expanded"), "false");
+  await page.setViewportSize({ width: 390, height: 390 });
+  await page.waitForFunction(() => {
+    const list = document.querySelector("#summary-missed-list");
+    return list.scrollHeight > list.clientHeight;
+  });
+  const listBounds = await list.boundingBox();
+  await touchTrail(cdp, [10, 32, 54, 74].map(offset => ({
+    x: Math.round(listBounds.x + listBounds.width / 2),
+    y: Math.round(listBounds.y + listBounds.height - offset),
+  })));
+  await page.waitForFunction(() => document.querySelector("#summary-missed-list").scrollTop > 0);
+});
 
 async function learningSession(page, { touch = false, grades = ["correct", "incorrect", "correct", "incorrect", "correct"], finish = true, direction = "japanese", stopAtFirstFeedback = false, stopAtRest = false, reviewFirstCard = false } = {}) {
   if (await page.locator("#tutorial-counter").textContent() === "15/15") await next(page, 16);
@@ -298,6 +369,7 @@ async function learningSession(page, { touch = false, grades = ["correct", "inco
       await page.waitForFunction(() => practicePhase === "revealed");
     }
     await gradeCard(page, grades[position]);
+    assert.equal(await page.evaluate(position => attemptGrades[position], position), grades[position], `Grade attempt ${position + 1}`);
     if (!seen.has(grades[position])) {
       seen.add(grades[position]);
       await tip(page, seen.size === 1 ? 22 : 23);
@@ -617,14 +689,14 @@ async function spacebarWalkthrough(t, mobile = false) {
   await page.keyboard.press("Space");
   await tip(page, 21);
   await page.keyboard.press("Space");
-  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowUp");
   await tip(page, 22);
   await page.keyboard.press("Space");
   for (let position = 2; position < 5; position += 1) {
     await page.waitForFunction(position => practiceIndex === position && practicePhase === "guessing", position);
     await page.keyboard.press("Space");
     await page.waitForFunction(() => practicePhase === "revealed");
-    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowUp");
   }
   await tip(page, 24);
   await page.keyboard.press("Space");
