@@ -198,6 +198,7 @@ let attemptGrades = [];
 let sessionDeckId = null;
 let sessionDirection = "japanese";
 let practiceAdvanceTimer = null;
+let practiceMenuFade = null;
 let flipUnlockTimer = null;
 let flipGeneration = 0;
 let practiceAdvanceGeneration = 0;
@@ -1004,6 +1005,12 @@ async function restoreContextMeaningsForSavedCards() {
 }
 
 function showScreen(name, onShown = () => {}) {
+  if (practiceMenuFade) {
+    if (name === "home") return;
+    practiceMenuFade.cancel();
+    practiceMenuFade = null;
+    screens.practice.inert = false;
+  }
   if (name !== "practice") cancelPracticeTimers();
   if (name !== "practice") {
     wordPopupBlocksCardAdvance = false;
@@ -1019,6 +1026,21 @@ function showScreen(name, onShown = () => {}) {
     deckSync?.pausedViewEnded();
   };
   if (currentScreen === nextScreen) { update(); return; }
+  if (currentScreen === screens.practice && name === "home" && !window.JapaneseCardsTutorial?.active
+      && !prefersReducedPracticeMotion() && typeof currentScreen.animate === "function") {
+    currentScreen.inert = true;
+    const fade = currentScreen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: "ease-in", fill: "forwards" });
+    practiceMenuFade = fade;
+    fade.onfinish = () => {
+      if (practiceMenuFade !== fade) return;
+      practiceMenuFade = null;
+      update();
+      currentScreen.inert = false;
+      fade.cancel();
+      nextScreen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+    };
+    return;
+  }
   if (typeof document.startViewTransition === "function" && !window.JapaneseCardsTutorial?.active) document.startViewTransition(update);
   else update();
 }
@@ -1541,7 +1563,7 @@ function renderPracticeCard(entranceAnimation = "", focusCard = false) {
   swipeRevealHint.classList.add("is-hidden");
   swipeRevealHint.classList.remove("is-fading", "is-attention");
   window.clearTimeout(deniedSwipeFeedbackTimeout);
-  flashcard.classList.remove("is-confirming-miss", "is-correct-exit", "is-dragging", "is-drag-snap", "is-denied-jitter", "is-swipe-exit-left", "is-swipe-exit-right", "is-swipe-enter-from-left", "is-swipe-enter-from-right");
+  flashcard.classList.remove("is-confirming-miss", "is-miss-exit", "is-correct-exit", "is-dragging", "is-drag-snap", "is-denied-jitter", "is-swipe-exit-left", "is-swipe-exit-right", "is-swipe-enter-from-left", "is-swipe-enter-from-right");
   clearFlashcardDragStyles();
   if (entranceAnimation) flashcard.classList.add(entranceAnimation);
   flashcard.disabled = practicePhase === "flipping" || practicePhase === "exiting";
@@ -1787,7 +1809,7 @@ function commitCurrentGrade(grade) {
   return true;
 }
 
-function gradePracticeCard(grade) {
+function gradePracticeCard(grade, releaseY = 0) {
   if (!commitCurrentGrade(grade)) return false;
   const correct = grade === "correct";
   const reducedMotion = prefersReducedPracticeMotion();
@@ -1800,15 +1822,15 @@ function gradePracticeCard(grade) {
   correctDropZone.classList.remove("is-drop-approaching");
   laterDropZone.classList.remove("is-drop-approaching");
   flashcard.classList.remove("is-dragging", "is-drag-snap", "is-denied-jitter");
-  navigator.vibrate?.(correct ? [110, 45, 35] : 35);
+  flashcard.style.setProperty("--drag-y", `${releaseY}px`);
+  navigator.vibrate?.(correct ? [170, 100, 55] : 65);
   if (correct) {
     flashcard.classList.add("is-correct-exit");
-    schedulePracticeAdvance(finishPracticeAdvance, reducedMotion ? 190 : 330);
+    schedulePracticeAdvance(finishPracticeAdvance, reducedMotion ? 330 : 390);
   } else {
-    flashcard.classList.add("is-drag-snap", "is-confirming-miss");
+    flashcard.classList.add("is-confirming-miss");
     schedulePracticeAdvance(() => {
-      flashcard.classList.remove("is-drag-snap");
-      flashcard.classList.add("is-swipe-exit-left");
+      flashcard.classList.add("is-miss-exit");
       schedulePracticeAdvance(finishPracticeAdvance, reducedMotion ? 0 : 190);
     }, reducedMotion ? 150 : 510);
   }
@@ -2088,7 +2110,7 @@ function endFlashcardDrag(event) {
 
   const horizontalThreshold = Math.max(60, width * 0.18);
   if (axis === "vertical") {
-    if (Math.abs(deltaY) >= gradeThreshold && gradePracticeCard(deltaY < 0 ? "correct" : "incorrect")) return;
+    if (Math.abs(deltaY) >= gradeThreshold && gradePracticeCard(deltaY < 0 ? "correct" : "incorrect", deltaY)) return;
     resetFlashcardDrag();
     return;
   }
@@ -2881,7 +2903,7 @@ summaryMissedList.addEventListener("touchcancel", () => { summaryTouch = null; }
 document.querySelector("#summary-back-button").addEventListener("click", () => showScreen("home"));
 
 document.addEventListener("keydown", (event) => {
-  if (screens.practice.hidden) return;
+  if (screens.practice.hidden || practiceMenuFade) return;
   const target = event.target;
   const interactive = target instanceof Element && target.closest("button, input, textarea, select, a, [contenteditable='true']");
   if ((event.key === "ArrowUp" || event.key === "ArrowDown") && practicePhase === "revealed"

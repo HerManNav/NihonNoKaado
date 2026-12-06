@@ -9,7 +9,7 @@
 - Reset setup asks for confirmation, removes app preferences, learning history, and cached app data while keeping the stored current deck untouched, then reloads into language selection. After selecting a language, the first-use tutorial runs again. See [storage reset](data-storage.md#reset-setup).
 - Home selects practice direction and session size; its plus opens the current deck. Deck tools expose import/defaults, export, and clear. Their return screen is remembered.
 - Home's `i` button, immediately left of +, starts only the learning-session tutorial. It adds missing demo words and reuses existing ones.
-- Screen changes use View Transitions when available. Leaving practice cancels timers and dismisses popup state.
+- Screen changes use View Transitions when available. Leaving practice cancels timers and dismisses popup state. In normal-motion sessions, returning from practice to Home fades the practice screen out before fading Home in.
 
 ## Back priority
 

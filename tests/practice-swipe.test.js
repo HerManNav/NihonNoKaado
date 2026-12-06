@@ -174,10 +174,10 @@ test("an upward drag spins out, vibrates long then short, and grades only once",
   assert.equal(swipe.context.attemptGrades[0], "correct");
   assert.equal(swipe.context.practicePhase, "exiting");
   assert.equal(swipe.flashcard.classList.contains("is-correct-exit"), true);
-  assert.deepEqual([...swipe.context.lastVibration], [110, 45, 35]);
+  assert.deepEqual([...swipe.context.lastVibration], [170, 100, 55]);
   assert.equal(vm.runInContext('gradePracticeCard("incorrect")', swipe.context), false);
   const exit = swipe.timers.get(swipe.context.practiceAdvanceTimer);
-  assert.equal(exit.delay, 330);
+  assert.equal(exit.delay, 390);
   exit.fn();
   assert.equal(swipe.context.practiceIndex, 1);
 });
@@ -280,18 +280,21 @@ test("practice exit timers cannot advance after leaving practice", () => {
   assert.equal(vm.runInContext("practiceAdvanceTimer", context), null);
 });
 
-test("a miss preserves the pulse, hold and exit and plays a short vibration", () => {
+test("a miss pulses and fades at the release position with a single vibration", () => {
   const { context, flashcard, timers } = makeHarness();
   context.practicePhase = "revealed";
-  vm.runInContext('gradePracticeCard("incorrect")', context);
+  vm.runInContext('gradePracticeCard("incorrect", 120)', context);
   assert.equal(context.practicePhase, "exiting");
   assert.equal(context.attemptGrades[0], "incorrect");
-  assert.equal(context.lastVibration, 35);
+  assert.equal(context.lastVibration, 65);
+  assert.equal(flashcard.style["--drag-y"], "120px");
+  assert.equal(flashcard.classList.contains("is-drag-snap"), false);
   assert.equal(flashcard.classList.contains("is-confirming-miss"), true);
   const hold = timers.get(context.practiceAdvanceTimer);
   assert.equal(hold.delay, 510);
   hold.fn();
-  assert.equal(flashcard.classList.contains("is-swipe-exit-left"), true);
+  assert.equal(flashcard.classList.contains("is-miss-exit"), true);
+  assert.equal(flashcard.style["--drag-y"], "120px");
   const exit = timers.get(context.practiceAdvanceTimer);
   assert.equal(exit.delay, 190);
   exit.fn();
@@ -319,7 +322,7 @@ test("the finale delays the summary and can be cancelled by navigation", () => {
   assert.equal(context.lastVibration, 180);
 });
 
-test("Remember me later dismisses an open token popup before grading", () => {
+test("Remind me later dismisses an open token popup before grading", () => {
   const { context } = makeHarness();
   context.practicePhase = "revealed";
   context.wordPopupBlocksCardAdvance = true;

@@ -256,6 +256,8 @@ test("touch grades both directions and sweeps hidden translations in the results
   page.setDefaultTimeout(6000);
   const cdp = await page.context().newCDPSession(page);
   const card = page.locator("#flashcard");
+  assert.equal(await page.locator("#correctly-guessed-button").textContent().then(text => text.trim()), "I got it!");
+  assert.equal(await page.locator("#remember-later-button").textContent().then(text => text.trim()), "Remind me later");
   await page.evaluate(() => {
     window.practiceVibrations = [];
     navigator.vibrate = pattern => window.practiceVibrations.push(pattern);
@@ -283,12 +285,22 @@ test("touch grades both directions and sweeps hidden translations in the results
     assert.equal(await page.evaluate(index => attemptGrades[index], index), grade);
     const animation = grade === "correct" ? "is-correct-exit" : "is-confirming-miss";
     assert.equal(await card.evaluate((node, animation) => node.classList.contains(animation), animation), true);
+    if (index === 0) {
+      const transforms = await card.evaluate(node => node.getAnimations()[0].effect.getKeyframes().map(frame => frame.transform));
+      assert.match(transforms.at(-1), /rotateY\(1turn\)|rotateY\(360deg\)/);
+      assert.match(transforms.at(-1), /scaleY\(1\.55\)/);
+    } else if (index === 1) {
+      const offset = node => new DOMMatrix(getComputedStyle(node).transform).m42;
+      assert.equal(await card.evaluate(offset), 120);
+      await page.waitForFunction(() => flashcard.classList.contains("is-miss-exit"));
+      assert.equal(await card.evaluate(offset), 120);
+    }
     if (index < 4) await page.waitForFunction(index => practiceIndex === index + 1, index);
   }
   await page.locator("#practice-finale").waitFor({ state: "visible" });
   assert.equal(await page.locator("#practice-summary").isVisible(), false);
   await page.locator("#practice-summary").waitFor({ state: "visible" });
-  assert.deepEqual(await page.evaluate(() => window.practiceVibrations), [[110, 45, 35], 35, 35, 35, [110, 45, 35], 180]);
+  assert.deepEqual(await page.evaluate(() => window.practiceVibrations), [[170, 100, 55], 65, 65, 65, [170, 100, 55], 180]);
 
   const list = page.locator("#summary-missed-list");
   const rows = list.locator(".summary-translation-toggle");
@@ -313,6 +325,23 @@ test("touch grades both directions and sweeps hidden translations in the results
     y: Math.round(listBounds.y + listBounds.height - offset),
   })));
   await page.waitForFunction(() => document.querySelector("#summary-missed-list").scrollTop > 0);
+
+  await page.evaluate(() => {
+    window.menuFades = [];
+    for (const screen of [screens.practice, screens.home]) {
+      const animate = screen.animate.bind(screen);
+      screen.animate = (frames, options) => {
+        window.menuFades.push([screen.id, frames.map(frame => frame.opacity), screens.practice.hidden]);
+        return animate(frames, options);
+      };
+    }
+  });
+  await page.locator("#summary-back-button").click();
+  await page.locator("#home-screen").waitFor({ state: "visible" });
+  assert.deepEqual(await page.evaluate(() => window.menuFades), [
+    ["practice-screen", [1, 0], false],
+    ["home-screen", [0, 1], true],
+  ]);
 });
 
 async function learningSession(page, { touch = false, grades = ["correct", "incorrect", "correct", "incorrect", "correct"], finish = true, direction = "japanese", stopAtFirstFeedback = false, stopAtRest = false, reviewFirstCard = false } = {}) {
