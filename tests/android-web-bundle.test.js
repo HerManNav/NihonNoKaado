@@ -6,7 +6,7 @@ const os = require('node:os');
 const vm = require('node:vm');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname,'..');
-const shared = ['index.html','favicon-cards.png','favicon-cards-light.png','favicon.js','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
+const shared = ['index.html','favicon-cards.png','favicon-cards-light-v2.png','favicon.js','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
   'deck-sync-core.js','deck-sync.js','example-search.js','example-suggestions.js','language.js','tutorial.js',
   'privacy.html','terms.html','site-info.css'];
 
@@ -54,7 +54,7 @@ test('browser tabs select the beveled favicon only when light mode matches', () 
   for (const [page, prefix] of [['index.html', ''], ['android-pwa/index.html', '../']]) {
     const html = fs.readFileSync(path.join(root, page), 'utf8');
     const original = `${prefix}favicon-cards.png`;
-    const beveled = `${prefix}favicon-cards-light.png`;
+    const beveled = `${prefix}favicon-cards-light-v2.png`;
     assert.ok(html.includes(`href="${original}" data-light-href="${beveled}"`));
     assert.ok(html.includes(`src="${prefix}favicon.js"`));
 
