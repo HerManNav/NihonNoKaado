@@ -1,6 +1,8 @@
 (() => {
   "use strict";
 
+  // Temporary release switch. Set true to restore the learning tutorial and its Home entry point.
+  const LEARNING_TUTORIAL_ENABLED = false;
   const SEEN_KEY = "japanese-cards.tutorial-seen.v1";
   const app = document.querySelector(".app-shell");
   const select = selector => document.querySelector(selector);
@@ -125,7 +127,11 @@
   const tabKey = select("#tutorial-tab-key");
   const laterButton = select("#tutorial-later");
   const skipButton = select("#tutorial-skip");
-  const step = () => steps[index];
+  const step = () => !LEARNING_TUTORIAL_ENABLED && index === 14 ? {
+    centered: true,
+    title: ["You're ready!", "¡Ya está todo listo!"],
+    body: ["⚙ Replay anytime in Settings → Tutorial.", "⚙ Repite la guía en Ajustes → Tutorial."],
+  } : steps[index];
   const progress = () => part === 1 ? [Math.min(index + 1, 15), 15] : [index - 14, 10];
   const resolveTarget = () => {
     const value = step();
@@ -320,6 +326,7 @@
   }
 
   function beginLearning() {
+    if (!LEARNING_TUTORIAL_ENABLED) return;
     if (!saveTutorialWords()) return;
     part = 2;
     introEnding = false;
@@ -481,10 +488,10 @@
     select("#tutorial-counter").setAttribute("aria-label", text(`Tip ${current} of ${total}`, `Consejo ${current} de ${total}`));
     nextButton.hidden = false;
     nextButton.disabled = !skipped && reviewCursor === null && Boolean(step().action);
-    nextButton.textContent = skipped ? text("Got it", "Entendido") : index === steps.length - 1 ? text("Finish", "Terminar")
+    nextButton.textContent = skipped ? text("Got it", "Entendido") : index === steps.length - 1 || (!LEARNING_TUTORIAL_ENABLED && index === 14) ? text("Finish", "Terminar")
       : index === 14 ? text("Start learning", "Empezar") : text("Next", "Siguiente");
     select("#tutorial-space-hint").textContent = text("Press Spacebar", "Pulsa Espacio");
-    laterButton.hidden = skipped || index !== 14;
+    laterButton.hidden = !LEARNING_TUTORIAL_ENABLED || skipped || index !== 14;
     laterButton.textContent = text("Maybe later", "Quizá después");
     prevButton.hidden = skipped;
     prevButton.disabled = index === 0 || (part === 2 && index === 15) || (practiceStarted && index >= 17 && (reviewCursor ?? practiceHistory.length - 1) === 0);
@@ -508,7 +515,7 @@
 
   function next() {
     if (!active) return;
-    if (skipped || index === steps.length - 1) { finish(); return; }
+    if (skipped || index === steps.length - 1 || (!LEARNING_TUTORIAL_ENABLED && index === 14)) { finish(); return; }
     if (reviewCursor !== null) {
       reviewCursor += 1;
       index = practiceHistory[reviewCursor];
@@ -598,6 +605,7 @@
   }
 
   function start(learningOnly = false) {
+    if (learningOnly === true && !LEARNING_TUTORIAL_ENABLED) return;
     if (active || app.hidden) return;
     startedThisPage = true;
     try { localStorage.setItem(SEEN_KEY, "true"); } catch { /* Continue without persistent storage. */ }
@@ -633,6 +641,7 @@
   sessionSkip.addEventListener("click", skip);
   laterButton.addEventListener("click", declineLearning);
   select("#tutorial-button").addEventListener("click", () => start());
+  select("#learning-demo-button").hidden = !LEARNING_TUTORIAL_ENABLED;
   select("#learning-demo-button").addEventListener("click", () => start(true));
   window.JapaneseCardsTutorial = {
     get active() { return active; },

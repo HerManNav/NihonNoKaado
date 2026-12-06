@@ -6,6 +6,8 @@ Focused command: `node --test tests/<file>.test.js`. Full maintenance suite: `no
 
 The optional browser suite `node --test tests/tutorial-browser.test.js` runs when Playwright is resolvable through a local install or `NODE_PATH`. Install Playwright's Chromium or set `JAPANESE_CARDS_BROWSER_CHANNEL=msedge` to use installed Edge. The harness serves local runtime assets on an ephemeral loopback port and uses fresh browser contexts.
 
+Tutorial release-switch cases use unmodified shipped assets to verify the fifteen-tip ending and blocked learning entry points. Other tutorial cases enable the retained second part in intercepted test assets, preserving coverage for its eventual restoration.
+
 For Drive sync, run `node --test sync-server/worker.test.mjs tests/deck-sync-core.test.js tests/deck-sync-two-instances.test.js`. The two-instance test also needs Playwright and Miniflare resolvable by Node. It serves the web and touch PWA on separate local origins, runs the actual Worker, and simulates Google. The test reports a skip when either optional dependency is missing. See the [release runbook](../../sync-server/README.md#verification-and-troubleshooting) for real Google and Android checks.
 
 ## Complete file map

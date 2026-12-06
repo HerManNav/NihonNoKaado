@@ -8,7 +8,7 @@
 - Settings offers Language, Google Drive sync, Reset setup, Tutorial (immediately above About), and About. Drive sync offers an enable switch and Log out. Returning from the settings selector or choosing the same language restores the app without repeating entry loading. About contains attribution/source information. See [Drive sync](deck-sync.md).
 - Reset setup asks for confirmation, removes app preferences, learning history, and cached app data while keeping the stored current deck untouched, then reloads into language selection. After selecting a language, the first-use tutorial runs again. See [storage reset](data-storage.md#reset-setup).
 - Home selects practice direction and session size; its plus opens the current deck. Deck tools expose import/defaults, export, and clear. Their return screen is remembered.
-- Home's `i` button, immediately left of +, starts only the learning-session tutorial. It adds missing demo words and reuses existing ones.
+- Home's learning-session `i` button is temporarily hidden. The learning tutorial remains implemented but disabled by `LEARNING_TUTORIAL_ENABLED = false` in `tutorial.js`.
 - Screen changes use View Transitions when available. Leaving practice cancels timers and dismisses popup state. In normal-motion sessions, returning from practice to Home fades the practice screen out before fading Home in.
 
 ## Back priority
@@ -19,7 +19,9 @@ Outside practice, an active tutorial consumes `JapaneseCardsHandleBack` first an
 
 `tutorial.js` runs after `language.js`. It waits until the language gate reveals the app, then automatically starts if `japanese-cards.tutorial-seen.v1` is absent. The marker is written when the tour starts, so completion, skipping, or reloading partway through never triggers another automatic tour unless Reset setup removes the marker. If browser storage is unavailable, the once-only guarantee lasts for the current page session. Settings → Tutorial always starts a fresh tour from Home without repeating language selection.
 
-The tutorial has two parts, with separate counters. The internal step array remains continuous, but users see `1/15`–`15/15` for deck setup and `1/10`–`10/10` for the optional learning session. Conditional frequency tips can skip one learning-part number when the user uses only one grade type.
+The shipped tutorial currently has fifteen deck-setup tips. Tip `15/15` is a centered Settings → Tutorial replay reminder with Finish; it returns Home without adding demo cards. The learning-session choice and Home `i` are hidden, and `start(true)` / `startLearning()` cannot launch part two. To restore the preserved second part, set `LEARNING_TUTORIAL_ENABLED` to `true` in `tutorial.js`; this also restores the Home button and tip-fifteen choice. No tutorial marker or existing deck/history is reset by this switch.
+
+When enabled, the two parts have separate counters: `1/15`–`15/15` for deck setup and `1/10`–`10/10` for the optional learning session. Conditional frequency tips can skip one learning-part number when the user uses only one grade type. The retained learning behavior is documented below.
 
 Part one:
 
@@ -37,9 +39,9 @@ Part one:
 12. Click Import deck.
 13. All five Most common starter-deck sizes as one highlighted group, with examples and replacement confirmation explained.
 14. Import my own deck and JSON replacement/backup guidance.
-15. Return Home and offer Start learning or Maybe later. Start learning begins part two. Maybe later shows the centered Settings/i reminder, still at `15/15`, then Finish returns Home without adding demo cards.
+15. Return Home with the centered replay reminder and Finish. When the learning switch is enabled, offer Start learning or Maybe later instead; Maybe later shows the Settings/i reminder, still at `15/15`, then Finish returns Home without adding demo cards.
 
-Part two (also available directly from Home's `i`):
+Part two (temporarily disabled; when enabled, also available directly from Home's `i`):
 
 1. Highlight Show me and its dropdown; choose Japanese-first or translation-first.
 2. Highlight session size and Start session; lock the guided session to five attempts.
@@ -80,6 +82,10 @@ Exit removes the temporary inline row, restores any pre-existing draft and sessi
 Storage: `japanese-cards.current-language` in local/session storage, plus session `pending-language` and `return-to-settings` keys under the same prefix. Practice direction (`japanese`/`english`) is separate from UI/content language (`en`/`es`). Default import chooses `spanishFile` when Spanish is active; switching UI language does not replace the active deck.
 
 ## Evidence and limits
+
+The shipped fifteen-tip ending is checked in English/Spanish, including blocked learning entry points, unchanged decks, Settings replay, and persistent completion. Existing learning-part cases enable the retained flag only in intercepted test assets, so restoration stays covered without enabling it in shipped code.
+
+Release-switch validation also reproduced existing failures against unchanged commit `495c7f8`: short-viewport Prev/Next positioning can remain unstable, the guided Spanish results geometry can time out, and Reset setup's database-list assertion does not account for the sync database recreated on reload. These are outside this temporary switch; the targeted shipped-ending and restoration checks pass.
 
 `tests/language-selection.test.js` covers saved preference, migration, staged animation, settings return, and translations. `tests/word-popup-interactions.test.js` covers system Back priorities. `tests/ui-configuration.test.js` checks screen wiring/configuration. These use fake DOM or static assertions.
 

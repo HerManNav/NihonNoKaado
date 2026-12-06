@@ -18,6 +18,8 @@ A full-screen card spins and settles before the summary fades in with a long vib
 
 ## Guided first session
 
+Temporarily disabled by `LEARNING_TUTORIAL_ENABLED = false` in `tutorial.js`. The implementation below remains available for restoration; ordinary learning sessions are unaffected.
+
 The optional ten-tip learning part of the [tutorial](navigation-language.md#first-use-tutorial) starts after the fifteen-tip deck tour or directly from Home's `i`. It supplies a six-word beginner pool to `startPractice` and fixes its target at five attempts. Examples have at most three romaji words, with per-word meanings. Both directions use normal selection and learning logic. Outside the guide, session selection is unchanged.
 
 Optional `JapaneseCardsTutorial` hooks notify the guide after session start, card rendering, flip completion, and summary rendering. `beforePracticeAdvance` can hold the first post-instruction correct/incorrect result until its tooltip is dismissed. The actual grade is already committed once, and resuming only advances; it does not commit another grade. Skipping drops the held callback and normal navigation cancels timers. Later repeats of either grade type show no tooltip. The second revealed card's example uses the ordinary word-translation popup.

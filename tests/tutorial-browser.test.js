@@ -38,10 +38,17 @@ test.after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
 });
 
-async function session(t, { language, seen = false, saved = false, mobile = false, failCatalog = false, reducedMotion = "reduce" } = {}) {
+async function session(t, { language, seen = false, saved = false, mobile = false, failCatalog = false, reducedMotion = "reduce", learningTutorial = true } = {}) {
   const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1100, height: 800 },
     isMobile: mobile, hasTouch: mobile, reducedMotion });
   t.after(() => context.close());
+  // Keep the dormant second part covered without enabling it in shipped assets.
+  if (learningTutorial) await context.route("**/tutorial.js", async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    assert.match(source, /const LEARNING_TUTORIAL_ENABLED = false;/);
+    await route.fulfill({ response, body: source.replace("const LEARNING_TUTORIAL_ENABLED = false;", "const LEARNING_TUTORIAL_ENABLED = true;") });
+  });
   // Seed only the initial navigation. Reload must exercise the application's own persisted marker.
   await context.addInitScript(({ language, seen, saved, savedCard, origin }) => {
     if (location.origin !== origin || sessionStorage.getItem("browser-test-seeded")) return;
@@ -578,6 +585,45 @@ async function learningSession(page, { touch = false, grades = ["correct", "inco
   }
   return saved;
 }
+
+for (const language of ["en", "es"]) test(`shipped ${language} tutorial ends at 15/15 with learning entry points disabled`, { skip: !chromium }, async t => {
+  const page = await session(t, { language, saved: language === "en", mobile: language === "es", learningTutorial: false });
+  const deckBefore = await page.evaluate(key => localStorage.getItem(key), deckKey);
+  assert.equal(await page.locator("#learning-demo-button").isVisible(), false);
+  await tip(page, 1);
+  for (let number = 2; number <= 14; number += 1) {
+    await page.keyboard.press("Space");
+    await tip(page, number);
+  }
+  await page.keyboard.press("Space");
+  assert.equal(await page.locator("#tutorial-counter").textContent(), "15/15");
+  assert.equal(await page.locator("#home-screen").isVisible(), true);
+  assert.equal(await page.locator("#tutorial-next").textContent(), language === "en" ? "Finish" : "Terminar");
+  assert.equal(await page.locator("#tutorial-later").isVisible(), false);
+  assert.match(await page.locator("#tutorial-message").textContent(), language === "en" ? /Settings → Tutorial/ : /Ajustes → Tutorial/);
+  assert.equal(await page.locator("#tutorial-title").evaluate(element => getComputedStyle(element).textAlign), "center");
+  await previous(page, 14);
+  await page.locator("#tutorial-next").click();
+  await page.keyboard.press("Space");
+  assert.equal(await page.locator("#tutorial-overlay").isVisible(), false);
+  assert.equal(await page.locator("#home-screen").isVisible(), true);
+  await page.evaluate(() => {
+    JapaneseCardsTutorial.startLearning();
+    JapaneseCardsTutorial.start(true);
+    document.querySelector("#learning-demo-button").click();
+  });
+  assert.equal(await page.evaluate(() => JapaneseCardsTutorial.active), false);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), deckKey), deckBefore, "No samples added or existing cards changed");
+  await page.locator("#settings-button").click();
+  await page.locator("#tutorial-button").click();
+  await tip(page, 1);
+  await page.locator("#tutorial-skip").click();
+  await page.locator("#tutorial-next").click();
+  await page.reload();
+  await page.locator("#home-screen").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#tutorial-overlay").isVisible(), false, "Completion still suppresses automatic replay");
+  assert.equal(await page.locator("#learning-demo-button").isVisible(), false);
+});
 
 test("first launch completes the full tutorial session and retains six sample words", { skip: !chromium }, async t => {
   const page = await session(t);

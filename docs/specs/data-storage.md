@@ -30,6 +30,8 @@ Malformed card storage yields an empty deck with a warning. Card-save failures b
 
 ## Reset setup
 
+The learning tutorial is currently disabled by its release switch; it adds no demo words while disabled. Existing demonstration cards and learning history remain unchanged.
+
 Settings → Reset setup confirms before deleting anything. `resetUserSetup` removes app-owned local/session storage keys, CacheStorage caches, and IndexedDB databases whose names start with `japanese-cards.` or `japanese-cards-` (including the old `japanese-cards-settings` database). The current `japanese-cards.deck.v1` local storage value is never removed or rewritten, so card content, examples, IDs, and annotations are preserved. Unrelated origin data is left alone. Browser-managed HTTP cache and exported files are outside this app-owned reset.
 
 Reset removes language, pending language/return navigation, tutorial completion, history for both practice directions, identity aliases, and annotation-migration markers. Reload drops in-memory suggestion/lookup state and restores initial direction/session defaults. Startup creates a fresh deck identity and may rebuild migration metadata, but correct/incorrect counts start at zero. The language selector and tutorial appear again with the retained deck.
