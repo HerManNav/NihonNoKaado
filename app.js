@@ -1500,7 +1500,7 @@ function startPractice() {
   renderPracticeCard();
 }
 
-function renderPracticeCard(entranceAnimation = "") {
+function renderPracticeCard(entranceAnimation = "", focusCard = false) {
   wordPopupBlocksCardAdvance = false;
   hideWordTranslationPopup();
   const fromEnglish = sessionDirection === "english";
@@ -1549,6 +1549,7 @@ function renderPracticeCard(entranceAnimation = "") {
   flashcard.setAttribute("aria-expanded", String(showFullCard));
   progressLabel.textContent = `${practiceIndex} of ${practiceTarget} completed`;
   renderSessionProgress();
+  if (focusCard) flashcard.focus({ preventScroll: true });
   window.JapaneseCardsTutorial?.onPracticeCard?.(practiceIndex, isReviewing);
 }
 
@@ -1855,7 +1856,7 @@ function finishPracticeAdvance(entranceAnimation = "is-swipe-enter-from-right") 
   reviewIndex = null;
   answerRevealed = false;
   practicePhase = "guessing";
-  renderPracticeCard(entranceAnimation);
+  renderPracticeCard(entranceAnimation, true);
 }
 
 function renderPracticeSummary() {
