@@ -1,4 +1,4 @@
-const CACHE_NAME = "japanese-cards-pwa-v100";
+const CACHE_NAME = "japanese-cards-pwa-v101";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -7,7 +7,7 @@ const APP_FILES = [
   "./icon-512.png",
   "./icon-maskable-512.png",
   "../index.html",
-  "../favicon.png",
+  "../favicon-cards.png",
   "../styles.css",
   "../app.js",
   "../export-storage.js",

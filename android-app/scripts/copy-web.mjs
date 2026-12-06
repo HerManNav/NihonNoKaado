@@ -7,7 +7,7 @@ const projectDirectory = path.resolve(scriptDirectory, "..");
 const sourceDirectory = path.resolve(projectDirectory, "..");
 const browserBundle = process.argv.includes("--browser");
 const webDirectory = browserBundle ? path.join(sourceDirectory, "sync-server", "web-dist") : path.join(projectDirectory, "www");
-const sharedFiles = ["index.html", "favicon.png", "styles.css", "app.js", "export-storage.js", "deck-core.js", "deck-sync-core.js", "deck-sync.js", "word-form-lookup.js", "example-search.js", "example-suggestions.js", "language.js", "tutorial.js", "privacy.html", "terms.html", "site-info.css"];
+const sharedFiles = ["index.html", "favicon-cards.png", "styles.css", "app.js", "export-storage.js", "deck-core.js", "deck-sync-core.js", "deck-sync.js", "word-form-lookup.js", "example-search.js", "example-suggestions.js", "language.js", "tutorial.js", "privacy.html", "terms.html", "site-info.css"];
 
 if (browserBundle) {
   const expectedParent = path.join(await realpath(sourceDirectory), "sync-server");

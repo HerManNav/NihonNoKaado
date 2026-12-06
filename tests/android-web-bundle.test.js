@@ -6,7 +6,7 @@ const os = require('node:os');
 const vm = require('node:vm');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname,'..');
-const shared = ['index.html','favicon.png','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
+const shared = ['index.html','favicon-cards.png','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
   'deck-sync-core.js','deck-sync.js','example-search.js','example-suggestions.js','language.js','tutorial.js',
   'privacy.html','terms.html','site-info.css'];
 

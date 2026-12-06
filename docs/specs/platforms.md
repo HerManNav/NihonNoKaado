@@ -2,11 +2,11 @@
 
 ## Browser
 
-Serve repository root over HTTP, then open `index.html`; direct filesystem opening cannot fetch runtime JSON correctly. Root frontend has no build step. `index.html` script order must expose core/lookup/search/suggestion globals before `app.js` uses them. The Kana Stack favicon is shared with the PWA wrapper. Export is a browser JSON download. Browser storage is scoped to origin; changing server origin can appear to lose saved cards/history.
+Serve repository root over HTTP, then open `index.html`; direct filesystem opening cannot fetch runtime JSON correctly. Root frontend has no build step. `index.html` script order must expose core/lookup/search/suggestion globals before `app.js` uses them. Browser tabs for the main app and PWA wrapper use `favicon-cards.png`, which shows the Kana Stack cards on a transparent background. Export is a browser JSON download. Browser storage is scoped to origin; changing server origin can appear to lose saved cards/history.
 
 ## PWA
 
-`android-pwa/index.html` displays `../index.html` in an iframe and registers `sw.js` with `./` scope. The manifest provides standard and maskable Kana Stack icons. `sw.js` currently uses `japanese-cards-pwa-v100` and precaches the icons, wrapper/runtime (including the sync client and merge core), catalog/index, and 50/100-card English/Spanish decks. It does not precache the large lookup or all example parts.
+`android-pwa/index.html` displays `../index.html` in an iframe and registers `sw.js` with `./` scope. The manifest provides standard and maskable Kana Stack icons. `sw.js` currently uses `japanese-cards-pwa-v101` and precaches the icons, wrapper/runtime (including the sync client and merge core), catalog/index, and 50/100-card English/Spanish decks. It does not precache the large lookup or all example parts.
 
 Fetch policy is network-first for cacheable same-origin GET. Authorized and `no-store` requests bypass the service worker. Successful responses are cached; network exceptions fall back to matching cache, with wrapper fallback for navigation. HTTP error responses do not trigger the exception fallback. Activation removes older caches with the app prefix and claims clients. Larger decks/parts can be available after fetch/cache; full offline operation, especially iframe control across service-worker scope, must be checked in a real browser. Existing tests only prove precache paths exist, not complete offline readiness. Review cache version when changing shipped runtime assets.
 
