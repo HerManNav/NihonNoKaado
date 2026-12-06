@@ -69,6 +69,8 @@ class Element {
   replaceChildren(...nodes) { this.childNodes.forEach((node) => { node.parentElement = null; }); this.childNodes = []; this.append(...nodes); }
   addEventListener(type, listener) { const list = this.listeners.get(type) || []; list.push(listener); this.listeners.set(type, list); }
   emit(type, event) { for (const listener of this.listeners.get(type) || []) listener(event); }
+  showModal() { this.open = true; }
+  close(value) { this.open = false; this.returnValue = value; this.emit("close", {}); }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.get(name) || null; }
   querySelector() { return new Element(); }
@@ -190,31 +192,30 @@ test("system back follows the active screen and cancels confirmations and forms"
   assert.equal(back(), false);
 });
 
-test("system back dismisses an open word popup before leaving practice", () => {
-  const { context, window, popup } = makeSession();
+test("system back dismisses an open word popup before asking to leave practice", () => {
+  const { context, document, window, popup } = makeSession();
+  const exit = document.querySelector("#practice-exit-dialog");
   vm.runInContext('showScreen("practice")', context);
   popup.hidden = false;
   assert.equal(window.JapaneseCardsHandleBack(), true);
   assert.equal(popup.hidden, true);
+  assert.ok(!exit.open);
   assert.equal(vm.runInContext('screens.practice.hidden', context), false);
   assert.equal(window.JapaneseCardsHandleBack(), true);
-  assert.equal(vm.runInContext('screens.home.hidden', context), false);
+  assert.equal(exit.open, true);
 });
 
-test("system back asks before leaving an active practice session", () => {
-  const { context, window } = makeSession();
-  let confirmed = false;
-  const prompts = [];
-  window.confirm = message => {
-    prompts.push(message);
-    return confirmed;
-  };
+test("system back opens and dismisses the in-app exit dialog without losing the current card", () => {
+  const { context, document, window } = makeSession();
+  const exit = document.querySelector("#practice-exit-dialog");
   vm.runInContext('showScreen("practice")', context);
   assert.equal(window.JapaneseCardsHandleBack(), true);
-  assert.deepEqual(prompts, ["End this session and return to the main menu?"]);
-  assert.equal(vm.runInContext('!screens.practice.hidden && practicePhase === "revealed"', context), true);
-  confirmed = true;
+  assert.equal(exit.open, true);
   assert.equal(window.JapaneseCardsHandleBack(), true);
+  assert.equal(exit.open, false);
+  assert.equal(vm.runInContext('!screens.practice.hidden && practicePhase === "revealed"', context), true);
+  assert.equal(window.JapaneseCardsHandleBack(), true);
+  exit.close("end");
   assert.equal(vm.runInContext("screens.home.hidden", context), false);
 });
 

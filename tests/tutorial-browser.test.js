@@ -330,12 +330,13 @@ test("touch grades both directions and sweeps hidden translations in the results
       assert.match(transforms.at(-1), /rotateY\(2turn\)|rotateY\(720deg\)/);
       assert.match(transforms.at(-1), /scaleY\(1\.55\)/);
       assert.equal(transforms.some(transform => /\bscale\(/.test(transform)), false);
+      assert.ok(carry >= 0 && carry <= 180);
       const exitOffset = await page.evaluate(transform => new DOMMatrix(transform).m42, transforms.at(-1));
       assert.equal(exitOffset, releaseY - y - 84 - carry);
     } else if (index === 1) {
       const offset = node => new DOMMatrix(getComputedStyle(node).transform).m42;
       const carry = await card.evaluate(node => parseFloat(node.style.getPropertyValue("--release-carry")));
-      assert.ok(carry >= 0 && carry <= 20);
+      assert.ok(carry >= 0 && carry <= 42);
       await page.waitForFunction(() => flashcard.classList.contains("is-miss-exit"));
       await page.waitForFunction(() => new DOMMatrix(getComputedStyle(flashcard).transform).m41 < -10);
       assert.equal(await card.evaluate(offset), releaseY - y + carry);
@@ -394,6 +395,8 @@ test("touch grades both directions and sweeps hidden translations in the results
 test("browser Back and Escape ask before ending a practice session", { skip: !chromium }, async t => {
   const page = await session(t, { language: "en", seen: true, saved: true });
   const card = page.locator("#flashcard");
+  const prompt = page.getByRole("dialog", { name: "End this session?" });
+  const keep = prompt.getByRole("button", { name: "Keep studying" });
   await page.locator("#start-button").click();
   await card.click();
   await page.locator("#correctly-guessed-button").click();
@@ -401,40 +404,65 @@ test("browser Back and Escape ask before ending a practice session", { skip: !ch
   await card.click();
   await page.waitForFunction(() => practicePhase === "revealed");
 
-  const browserPrompt = page.waitForEvent("dialog");
-  const back = page.goBack();
-  const cancel = await browserPrompt;
-  assert.equal(cancel.type(), "confirm");
-  assert.equal(cancel.message(), "End this session and return to the main menu?");
-  await cancel.dismiss();
-  await back;
+  await page.goBack();
+  await prompt.waitFor({ state: "visible" });
+  assert.equal(await keep.evaluate(element => element === document.activeElement), true);
+  await keep.click();
+  await prompt.waitFor({ state: "hidden" });
   await page.waitForFunction(() => history.state?.japaneseCardsPractice);
   assert.equal(await page.evaluate(() => !screens.practice.hidden && practicePhase === "revealed" && practiceIndex === 1), true);
   assert.equal(await page.evaluate(() => attemptGrades[0]), "correct");
 
-  const keyboardPrompt = page.waitForEvent("dialog");
-  const escape = page.keyboard.press("Escape");
-  const confirm = await keyboardPrompt;
-  assert.equal(confirm.message(), cancel.message());
-  await confirm.accept();
-  await escape;
+  await page.evaluate(() => {
+    gradePracticeCard("incorrect");
+    window.JapaneseCardsHandleBack();
+  });
+  await prompt.waitFor({ state: "visible" });
+  await page.waitForFunction(() => practiceAdvanceAfterExitDialog !== null);
+  assert.equal(await page.evaluate(() => practiceIndex), 1);
+  await page.keyboard.press("Escape");
+  await prompt.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => practiceIndex === 2 && practicePhase === "guessing");
+
+  await page.keyboard.press("Escape");
+  await prompt.getByRole("button", { name: "End session" }).click();
   await page.locator("#home-screen").waitFor({ state: "visible" });
   await page.waitForFunction(() => !history.state?.japaneseCardsPractice);
 });
 
 test("the mobile PWA also confirms a browser Back from practice", { skip: !chromium }, async t => {
-  const page = await session(t, { language: "en", seen: true, saved: true, mobile: true });
+  const page = await session(t, { language: "es", seen: true, saved: true, mobile: true });
   await page.goto(`${origin}/android-pwa/index.html`);
   const app = page.frameLocator("iframe");
   await app.locator("#start-button").tap();
   await app.locator("#flashcard").waitFor({ state: "visible" });
-  const prompt = page.waitForEvent("dialog");
-  const back = page.evaluate(() => history.back());
-  const confirm = await prompt;
-  assert.equal(confirm.message(), "End this session and return to the main menu?");
-  await confirm.accept();
-  await back;
+  await page.evaluate(() => history.back());
+  const prompt = app.getByRole("dialog", { name: "¿Terminar esta sesión?" });
+  await prompt.getByRole("button", { name: "Terminar sesión" }).tap();
   await app.locator("#home-screen").waitFor({ state: "visible" });
+});
+
+test("the practice exit dialog takes focus over the guided tutorial", { skip: !chromium }, async t => {
+  const page = await session(t, { language: "en", seen: true, saved: true });
+  await page.evaluate(() => window.JapaneseCardsTutorial.startLearning());
+  await tip(page, 16);
+  await next(page, 17);
+  await page.locator("#start-button").click();
+  await tip(page, 18);
+
+  const prompt = page.getByRole("dialog", { name: "End this session?" });
+  await page.keyboard.press("Escape");
+  await prompt.waitFor({ state: "visible" });
+  assert.equal(await prompt.getByRole("button", { name: "Keep studying" }).evaluate(element => element === document.activeElement), true);
+  await page.keyboard.press("Space");
+  await prompt.waitFor({ state: "hidden" });
+  await tip(page, 18);
+  assert.equal(await page.evaluate(() => practicePhase), "guessing");
+
+  await page.keyboard.press("Escape");
+  await prompt.getByRole("button", { name: "End session" }).click();
+  await page.locator("#home-screen").waitFor({ state: "visible" });
+  assert.equal(await page.evaluate(() => window.JapaneseCardsTutorial.active), false);
 });
 
 test("the progress rail is pinned and overflowing cards scroll only through the vertical scrollbar", { skip: !chromium }, async t => {

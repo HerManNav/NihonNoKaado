@@ -39,6 +39,7 @@ const addFeedback = document.querySelector("#add-feedback");
 const enterHint = document.querySelector("#enter-hint");
 const overwriteDialog = document.querySelector("#overwrite-dialog");
 const driveTrashDialog = document.querySelector("#drive-trash-dialog");
+const practiceExitDialog = document.querySelector("#practice-exit-dialog");
 const legalDocument = document.querySelector("#legal-document");
 const legalBackButton = document.querySelector("#legal-back-button");
 let pendingOverwrite = null;
@@ -210,6 +211,7 @@ let practiceAdvanceTimer = null;
 let practiceMenuFade = null;
 let practiceHistoryActive = false;
 let closingPracticeHistory = false;
+let practiceAdvanceAfterExitDialog = null;
 let flipUnlockTimer = null;
 let flipGeneration = 0;
 let practiceAdvanceGeneration = 0;
@@ -1023,6 +1025,7 @@ function showScreen(name, onShown = () => {}) {
     screens.practice.inert = false;
   }
   if (name !== "practice") {
+    if (practiceExitDialog.open) practiceExitDialog.close("cancel");
     clearPracticeHistory();
     cancelPracticeTimers();
     wordPopupBlocksCardAdvance = false;
@@ -1088,11 +1091,26 @@ window.addEventListener("popstate", (event) => {
   if (practiceHistoryActive) markPracticeHistory();
 });
 
+function leavePractice() {
+  const tutorial = window.JapaneseCardsTutorial;
+  if (tutorial?.active) tutorial.exitPractice();
+  else showScreen("home");
+}
+
+practiceExitDialog.addEventListener("close", () => {
+  const resume = practiceAdvanceAfterExitDialog;
+  practiceAdvanceAfterExitDialog = null;
+  if (screens.practice.hidden) return;
+  if (practiceExitDialog.returnValue === "end") leavePractice();
+  else resume?.();
+});
+
 // Called by Android's system Back gesture. Return false only at the root so
 // Android can apply its normal behavior; all in-app screens use their existing
 // cancellation paths, including their loading and form guards.
 window.JapaneseCardsHandleBack = function handleSystemBack() {
   if (resetInProgress || practiceMenuFade) return true;
+  if (practiceExitDialog.open) { practiceExitDialog.close("cancel"); return true; }
   const tutorial = window.JapaneseCardsTutorial;
   if (tutorial?.active && screens.practice.hidden) { tutorial.skip(); return true; }
   if (overwriteDialog.open) { overwriteDialog.close("cancel"); return true; }
@@ -1124,9 +1142,12 @@ window.JapaneseCardsHandleBack = function handleSystemBack() {
     return true;
   }
   if (!screens.practice.hidden) {
-    if (practicePhase !== "summary" && !window.confirm("End this session and return to the main menu?")) return true;
-    if (tutorial?.active) tutorial.exitPractice();
-    else showScreen("home");
+    if (practicePhase === "summary") leavePractice();
+    else {
+      if (flashcardDrag) resetFlashcardDrag();
+      practiceExitDialog.returnValue = "cancel";
+      practiceExitDialog.showModal();
+    }
     return true;
   }
   if (!screens.settings.hidden || !screens.export.hidden || !screens.deck.hidden || !screens.defaults.hidden || !screens.clear.hidden) {
@@ -1833,6 +1854,7 @@ function cancelPracticeTimers() {
   window.clearTimeout(practiceAdvanceTimer);
   flipUnlockTimer = null;
   practiceAdvanceTimer = null;
+  practiceAdvanceAfterExitDialog = null;
   practiceFinale.hidden = true;
   flashcardDrag = null;
   summaryTouch = null;
@@ -1843,6 +1865,10 @@ function schedulePracticeAdvance(callback, delay) {
   practiceAdvanceTimer = window.setTimeout(() => {
     if (generation !== practiceAdvanceGeneration || screens.practice.hidden) return;
     practiceAdvanceTimer = null;
+    if (practiceExitDialog.open) {
+      practiceAdvanceAfterExitDialog = callback;
+      return;
+    }
     callback();
   }, delay);
 }
@@ -1882,7 +1908,7 @@ function gradePracticeCard(grade, releaseY = 0, releaseSpeed = 0) {
   laterDropZone.classList.remove("is-drop-approaching");
   flashcard.classList.remove("is-dragging", "is-drag-snap", "is-denied-jitter");
   flashcard.style.setProperty("--drag-y", `${releaseY}px`);
-  const carry = reducedMotion ? 0 : Math.min(correct ? 120 : 20, releaseSpeed * (correct ? 76 : 14));
+  const carry = reducedMotion ? 0 : Math.min(correct ? 180 : 42, releaseSpeed * (correct ? 114 : 29));
   flashcard.style.setProperty("--release-carry", `${Math.round(carry)}px`);
   navigator.vibrate?.(correct ? [170, 100, 55] : 65);
   if (correct) {
@@ -3049,6 +3075,7 @@ document.addEventListener("keydown", (event) => {
     if (!event.repeat) window.JapaneseCardsHandleBack();
     return;
   }
+  if (practiceExitDialog.open) return;
   const target = event.target;
   const interactive = target instanceof Element && target.closest("button, input, textarea, select, a, [contenteditable='true']");
   if ((event.key === "ArrowUp" || event.key === "ArrowDown") && practicePhase === "revealed"

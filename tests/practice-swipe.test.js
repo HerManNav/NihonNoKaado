@@ -73,6 +73,8 @@ function makeHarness() {
     advancingPractice: false,
     screens: { practice: new FakeElement() },
     practiceAdvanceTimer: null,
+    practiceAdvanceAfterExitDialog: null,
+    practiceExitDialog: { open: false },
     flipUnlockTimer: null,
     flipGeneration: 0,
     practiceAdvanceGeneration: 0,
@@ -214,8 +216,8 @@ test("release speed adds more carry upward than downward and stops after a pause
   const fastUp = carry(-1, 60);
   const slowDown = carry(1, 240);
   const fastDown = carry(1, 60);
-  assert.ok(fastUp > slowUp && slowUp > 0);
-  assert.ok(fastDown > slowDown && slowDown > 0);
+  assert.ok(fastUp > 120 && fastUp > slowUp && slowUp >= 50);
+  assert.ok(fastDown > 20 && fastDown > slowDown && slowDown >= 12);
   assert.ok(fastUp >= fastDown * 4);
   const sparseUp = carry(-1, 360);
   assert.ok(sparseUp > 0 && sparseUp < slowUp);

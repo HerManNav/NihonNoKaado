@@ -360,6 +360,16 @@
       <div><strong>Successfully exported</strong><p id="export-toast-message"></p></div>
     </div>
     <div id="word-translation-popup" class="word-translation-popup" role="status" aria-live="polite" hidden></div>
+    <dialog id="practice-exit-dialog" class="confirmation-dialog" aria-labelledby="practice-exit-title" aria-describedby="practice-exit-description">
+      <form method="dialog">
+        <h2 id="practice-exit-title">End this session?</h2>
+        <p id="practice-exit-description">You'll return to the main menu.</p>
+        <div class="form-actions">
+          <button type="submit" class="secondary-button" value="cancel" autofocus>Keep studying</button>
+          <button type="submit" class="danger-button" value="end">End session</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="overwrite-dialog" class="confirmation-dialog" aria-labelledby="overwrite-title" aria-describedby="overwrite-description">
       <form method="dialog">
         <h2 id="overwrite-title">Overwrite existing card?</h2>

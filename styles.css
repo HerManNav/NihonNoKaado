@@ -118,7 +118,8 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .tutorial-active.tutorial-decks #default-decks-screen { padding-bottom: 240px; }
 .tutorial-shade { position: fixed; background: #20291f59; backdrop-filter: blur(.6px); -webkit-backdrop-filter: blur(.6px); touch-action: none; }
 .tutorial-spotlight { position: fixed; pointer-events: none; border: 2px solid #778b64; border-radius: 10px; box-shadow: 0 0 0 2px #ffffffe0; }
-.tutorial-tooltip { position: fixed; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid #d4dacb; border-radius: 12px; background: #fffffc; color: #30392f; box-shadow: 0 8px 24px #17251425; }
+.tutorial-tooltip { position: fixed; display: flex; flex-direction: column; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid #d4dacb; border-radius: 12px; background: #fffffc; color: #30392f; box-shadow: 0 8px 24px #17251425; }
+.tutorial-tip-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .tutorial-tooltip h2 { margin: 0 0 8px; font-size: 16px; line-height: 1.25; }
 .tutorial-tooltip p { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
 .tutorial-tooltip .text-button { padding: 4px 0; font-size: 12px; }
@@ -139,7 +140,7 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .tutorial-active .word-translation-popup { z-index: 1002; }
 .tutorial-active .session-option:disabled { cursor: default; opacity: .5; }
 @media (hover: none) { .tutorial-tab-key { display: inline-block; } }
-.tutorial-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.tutorial-footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
 #tutorial-counter { color: #747c6e; font-size: 13px; font-variant-numeric: tabular-nums; }
 .tutorial-tooltip.is-appearing { animation: tutorial-appear 260ms ease-out both; }
 @keyframes tutorial-appear { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
@@ -415,6 +416,12 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .overwrite-word { padding: 12px; border-radius: 10px; background: #edf1e8; font-weight: 650; overflow-wrap: anywhere; }
 .confirmation-dialog .form-actions { margin-top: 22px; }
 .confirmation-dialog .danger-button { flex: 1; width: auto; }
+#practice-exit-dialog[open] { animation: practice-exit-appear 180ms ease-out both; }
+#practice-exit-dialog .form-actions > button { flex: 1; }
+@keyframes practice-exit-appear {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 .card-form .eyebrow { margin-bottom: 12px; }
 .card-form h1 { font-size: 34px; margin-bottom: 32px; }
 .card-form input { margin-bottom: 22px; }

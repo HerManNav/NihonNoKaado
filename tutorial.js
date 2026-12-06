@@ -94,11 +94,13 @@
     <div class="tutorial-shade" aria-hidden="true"></div>
     <div class="tutorial-spotlight" aria-hidden="true"></div>
     <section class="tutorial-tooltip" role="dialog" aria-labelledby="tutorial-title" aria-describedby="tutorial-message" tabindex="-1">
-      <h2 id="tutorial-title"></h2>
-      <p id="tutorial-message"></p>
-      <button id="tutorial-later" class="tutorial-nav-button tutorial-later-button" type="button" hidden></button>
-      <button id="tutorial-tab-key" class="tutorial-nav-button tutorial-tab-key" type="button" hidden>Tab</button>
-      <button id="tutorial-skip" class="text-button" type="button"></button>
+      <div class="tutorial-tip-content">
+        <h2 id="tutorial-title"></h2>
+        <p id="tutorial-message"></p>
+        <button id="tutorial-later" class="tutorial-nav-button tutorial-later-button" type="button" hidden></button>
+        <button id="tutorial-tab-key" class="tutorial-nav-button tutorial-tab-key" type="button" hidden>Tab</button>
+        <button id="tutorial-skip" class="text-button" type="button"></button>
+      </div>
       <div class="tutorial-footer">
         <span id="tutorial-counter" aria-live="polite" aria-atomic="true"></span>
         <div class="tutorial-navigation">
@@ -120,6 +122,7 @@
   sessionControls.append(sessionSkip);
   document.body.append(sessionControls);
   const tooltip = overlay.querySelector(".tutorial-tooltip");
+  const tipContent = tooltip.querySelector(".tutorial-tip-content");
   const shades = [...overlay.querySelectorAll(".tutorial-shade")];
   const spotlight = overlay.querySelector(".tutorial-spotlight");
   const nextButton = select("#tutorial-next");
@@ -182,7 +185,8 @@
     tooltip.style.width = `${Math.min(300, width - 24)}px`;
     let maxTooltipHeight = height - 24;
     // Measure overflowing content without lifting the current height limit and retriggering layout.
-    let tooltipHeight = Math.min(maxTooltipHeight, tooltip.scrollHeight + tooltip.offsetHeight - tooltip.clientHeight);
+    const contentOverflow = tipContent.scrollHeight - tipContent.clientHeight;
+    let tooltipHeight = Math.min(maxTooltipHeight, tooltip.scrollHeight + tooltip.offsetHeight - tooltip.clientHeight + contentOverflow);
     const preferredPlacement = !skipped && (reviewCursor === null || index === 23) ? step().placement : null;
     if (preferredPlacement === "card-top-right" || preferredPlacement === "above-summary") {
       document.documentElement.style.setProperty("--tutorial-tip-height", `${tooltipHeight}px`);
@@ -506,6 +510,7 @@
     void tooltip.offsetWidth;
     tooltip.classList.add("is-appearing");
     tooltip.scrollTop = 0;
+    tipContent.scrollTop = 0;
     position();
     const focus = !skipped && step().focus ? target
       : !skipped && step().focusExample ? entry(".deck-entry-example-romaji")
@@ -655,7 +660,7 @@
 
   // Keep only the explained controls interactive. Inert also removes background controls from keyboard and assistive navigation.
   document.addEventListener("pointerdown", event => {
-    if (!active || passive || tooltip.contains(event.target) || sessionControls.contains(event.target)) return;
+    if (!active || passive || practiceExitDialog.open || tooltip.contains(event.target) || sessionControls.contains(event.target)) return;
     if (reviewCursor !== null || (!skipped && index >= 17 && !step().action && !step().lookup)) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -663,7 +668,7 @@
   }, true);
 
   document.addEventListener("click", event => {
-    if (!active || tooltip.contains(event.target) || sessionControls.contains(event.target)) return;
+    if (!active || practiceExitDialog.open || tooltip.contains(event.target) || sessionControls.contains(event.target)) return;
     if (passive) {
       if (event.target.closest("[data-go-home]")) { event.preventDefault(); event.stopImmediatePropagation(); skip(); }
       return;
@@ -681,7 +686,7 @@
   }, true);
 
   document.addEventListener("keydown", event => {
-    if (!active) return;
+    if (!active || practiceExitDialog.open) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -724,7 +729,7 @@
   window.addEventListener("blur", () => { spaceHandled = false; });
 
   document.addEventListener("focusin", event => {
-    if (!active || passive || tooltip.contains(event.target) || target?.contains(event.target) || sessionControls.contains(event.target)) return;
+    if (!active || passive || practiceExitDialog.open || tooltip.contains(event.target) || target?.contains(event.target) || sessionControls.contains(event.target)) return;
     (nextButton.disabled ? tooltip : nextButton).focus({ preventScroll: true });
   }, true);
   window.addEventListener("resize", schedulePosition);
