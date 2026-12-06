@@ -289,12 +289,12 @@
         <div id="about-content" class="deck-list-content about-content">
           <h1 id="about-title">About JapanCards</h1>
           <p>Study Japanese vocabulary with flashcards. Start with a default deck, or create or import your own.</p>
-          <p>Optional Google Drive sync lets you study with the same deck on the web and Android.</p>
+          <p>Optional Google Drive sync lets you study with the same deck across multiple devices.</p>
           <section aria-labelledby="about-legal-title">
             <h2 id="about-legal-title">Legal</h2>
             <div class="settings-options">
-              <a class="settings-option" href="https://nihonnokaado.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy <span aria-hidden="true">↗</span></a>
-              <a class="settings-option" href="https://nihonnokaado.com/terms" target="_blank" rel="noopener noreferrer">Terms of Service <span aria-hidden="true">↗</span></a>
+              <a class="settings-option" href="https://nihonnokaado.com/privacy" target="_blank" rel="noopener noreferrer" data-legal-document="privacy.html">Privacy Policy <span class="legal-link-icon" aria-hidden="true"></span></a>
+              <a class="settings-option" href="https://nihonnokaado.com/terms" target="_blank" rel="noopener noreferrer" data-legal-document="terms.html">Terms of Service <span class="legal-link-icon" aria-hidden="true"></span></a>
             </div>
           </section>
           <section aria-labelledby="about-sources-title">
@@ -303,6 +303,10 @@
             <p class="subtle-text">Romaji meanings use <a href="https://www.edrdg.org/" target="_blank" rel="noreferrer">JMdict</a> by James William Breen and EDRDG. The lookup uses <a href="https://github.com/hermitdave/FrequencyWords" target="_blank" rel="noreferrer">FrequencyWords</a> to help rank results. Both sources are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.</p>
           </section>
         </div>
+      </section>
+      <section id="legal-screen" class="screen deck-screen" aria-label="Legal" hidden>
+        <header class="screen-header"><button id="legal-back-button" class="text-button" type="button">← Back</button></header>
+        <iframe id="legal-document" title="Legal document"></iframe>
       </section>
       <section id="export-screen" class="screen clear-screen" aria-labelledby="export-title" hidden>
         <form id="export-form" class="clear-confirmation export-confirmation">

@@ -7,7 +7,8 @@ const vm = require('node:vm');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname,'..');
 const shared = ['index.html','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
-  'deck-sync-core.js','deck-sync.js','example-search.js','example-suggestions.js','language.js','tutorial.js'];
+  'deck-sync-core.js','deck-sync.js','example-search.js','example-suggestions.js','language.js','tutorial.js',
+  'privacy.html','terms.html','site-info.css'];
 
 test('Android copy includes runtime examples and lookups, and removes obsolete maintenance copies',()=> {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(),'japan-cards-bundle-test-'));
@@ -34,14 +35,13 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     for (const file of ['source-data','unused.json','example-suggestions/part-999.json']) assert.equal(fs.existsSync(path.join(directory,'android-app/www/decks',file)),false,file);
     const pwa = ['index.html','manifest.webmanifest','sw.js','icon-192.png','icon-512.png'];
     for (const file of pwa) write(`android-pwa/${file}`,fs.readFileSync(path.join(root,'android-pwa',file)));
-    const publicPages = ['about.html','privacy.html','terms.html','site-info.css'];
-    for (const file of publicPages) write(file,fs.readFileSync(path.join(root,file)));
+    write('about.html',fs.readFileSync(path.join(root,'about.html')));
     write('sync-server/web-dist/retired.js','stale web asset');
     execFileSync(process.execPath,[path.join(directory,'android-app/scripts/copy-web.mjs'),'--browser'],{encoding:'utf8'});
     const browserBundle = path.join(directory,'sync-server/web-dist');
     for (const file of shared) assert.deepEqual(fs.readFileSync(path.join(browserBundle,file)),fs.readFileSync(path.join(root,file)));
     for (const file of pwa) assert.deepEqual(fs.readFileSync(path.join(browserBundle,'android-pwa',file)),fs.readFileSync(path.join(root,'android-pwa',file)));
-    for (const file of publicPages) assert.deepEqual(fs.readFileSync(path.join(browserBundle,file)),fs.readFileSync(path.join(root,file)));
+    assert.deepEqual(fs.readFileSync(path.join(browserBundle,'about.html')),fs.readFileSync(path.join(root,'about.html')));
     assert.equal(fs.existsSync(path.join(browserBundle,'retired.js')),false);
   } finally {
     fs.rmSync(directory,{recursive:true,force:true});

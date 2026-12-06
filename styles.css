@@ -315,6 +315,13 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .about-content p a { color: #485143; font-weight: 650; text-underline-offset: 2px; }
 .about-content .settings-options { margin-top: 12px; }
 .about-content .settings-option { padding: 14px 16px; text-decoration: none; }
+.about-content .settings-option:hover { background: #fff; }
+.about-content .settings-option:focus-visible { outline: 3px solid #797d6450; outline-offset: 3px; }
+.legal-link-icon::before { content: "↗"; }
+.native-app .legal-link-icon::before { content: "›"; }
+#legal-screen { height: 100vh; height: 100dvh; padding: 16px 0 0; }
+#legal-screen .screen-header { flex-shrink: 0; padding-inline: 24px; }
+#legal-document { flex: 1; width: 100%; min-height: 0; border: 0; }
 .native-app .web-shortcut-hint { display: none; }
 .native-app .deck-entry-hints { display: none; }
 .default-decks-source a { color: #485143; font-weight: 650; text-underline-offset: 2px; }

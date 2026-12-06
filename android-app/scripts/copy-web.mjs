@@ -7,7 +7,7 @@ const projectDirectory = path.resolve(scriptDirectory, "..");
 const sourceDirectory = path.resolve(projectDirectory, "..");
 const browserBundle = process.argv.includes("--browser");
 const webDirectory = browserBundle ? path.join(sourceDirectory, "sync-server", "web-dist") : path.join(projectDirectory, "www");
-const sharedFiles = ["index.html", "styles.css", "app.js", "export-storage.js", "deck-core.js", "deck-sync-core.js", "deck-sync.js", "word-form-lookup.js", "example-search.js", "example-suggestions.js", "language.js", "tutorial.js"];
+const sharedFiles = ["index.html", "styles.css", "app.js", "export-storage.js", "deck-core.js", "deck-sync-core.js", "deck-sync.js", "word-form-lookup.js", "example-search.js", "example-suggestions.js", "language.js", "tutorial.js", "privacy.html", "terms.html", "site-info.css"];
 
 if (browserBundle) {
   const expectedParent = path.join(await realpath(sourceDirectory), "sync-server");
@@ -47,9 +47,7 @@ await Promise.all(runtimeDecks.map(async (file) => {
 }));
 
 if (browserBundle) {
-  await Promise.all(["about.html", "privacy.html", "terms.html", "site-info.css"].map(file => (
-    copyFile(path.join(sourceDirectory, file), path.join(webDirectory, file))
-  )));
+  await copyFile(path.join(sourceDirectory, "about.html"), path.join(webDirectory, "about.html"));
   const pwaDirectory = path.join(webDirectory, "android-pwa");
   const pwaFiles = ["index.html", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png"];
   await mkdir(pwaDirectory);

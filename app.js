@@ -18,6 +18,7 @@ const screens = {
   clear: document.querySelector("#clear-screen"),
   settings: document.querySelector("#settings-screen"),
   about: document.querySelector("#about-screen"),
+  legal: document.querySelector("#legal-screen"),
   export: document.querySelector("#export-screen"),
 };
 
@@ -38,7 +39,10 @@ const addFeedback = document.querySelector("#add-feedback");
 const enterHint = document.querySelector("#enter-hint");
 const overwriteDialog = document.querySelector("#overwrite-dialog");
 const driveTrashDialog = document.querySelector("#drive-trash-dialog");
+const legalDocument = document.querySelector("#legal-document");
+const legalBackButton = document.querySelector("#legal-back-button");
 let pendingOverwrite = null;
+let legalDocumentTrigger = null;
 
 function normalizeDeckWord(value) {
   return String(value).trim().toLowerCase();
@@ -1113,6 +1117,7 @@ window.JapaneseCardsHandleBack = function handleSystemBack() {
     return true;
   }
   if (!screens.export.hidden && exportInProgress) return true;
+  if (!screens.legal.hidden) { closeLegalDocument(); return true; }
   if (!screens.about.hidden) { openSettings(); return true; }
   if (!screens.defaults.hidden || !screens.clear.hidden || !screens.export.hidden) {
     returnFromDeckFeature();
@@ -1389,6 +1394,14 @@ let exportToastTimeout = null;
 function openSettings() {
   closeDeckMenu();
   showScreen("settings");
+}
+
+function closeLegalDocument() {
+  showScreen("about", () => {
+    legalDocument.removeAttribute("src");
+    legalDocumentTrigger?.focus();
+    legalDocumentTrigger = null;
+  });
 }
 
 async function resetUserSetup() {
@@ -2723,6 +2736,18 @@ document.querySelector("#reset-setup-button").addEventListener("click", resetUse
 window.addEventListener("japanese-cards:show-settings", openSettings);
 document.querySelectorAll("[data-go-settings]").forEach(button => button.addEventListener("click", openSettings));
 document.querySelector("#about-button").addEventListener("click", () => showScreen("about"));
+if (document.documentElement.classList.contains("native-app")) {
+  document.querySelectorAll("[data-legal-document]").forEach(link => link.addEventListener("click", event => {
+    event.preventDefault();
+    legalDocumentTrigger = link;
+    legalDocument.src = link.dataset.legalDocument;
+    showScreen("legal", () => legalBackButton.focus());
+  }));
+  legalDocument.addEventListener("load", () => {
+    legalDocument.contentDocument?.querySelector("main > nav")?.remove();
+  });
+  legalBackButton.addEventListener("click", closeLegalDocument);
+}
 document.querySelector("#export-form").addEventListener("submit", saveDeckExport);
 document.querySelector("#cancel-export").addEventListener("click", () => { if (!exportInProgress) returnFromDeckFeature(); });
 document.querySelector("#import-action").addEventListener("click", openDefaultDecks);
