@@ -60,7 +60,7 @@
       body: ["Click Import deck to choose a ready-made deck or your own file.", "Pulsa Importar mazo para elegir un mazo preparado o tu propio archivo."] },
     { target: "#starter-deck-options", fallback: "#default-decks-title", title: ["Most common words", "Palabras más comunes"],
       body: ["Ready-made decks with meanings and examples. Choose a size; loading replaces your current deck after confirmation.", "Mazos preparados con significados y ejemplos. Elige un tamaño; al cargar se confirma el reemplazo de tu mazo."] },
-    { target: ".own-deck-option", fallback: "#default-decks-title", title: ["Bring your own deck", "Trae tu propio mazo"],
+    { target: ".own-deck-option", fallback: "#default-decks-title", title: ["Import from device storage", "Importar desde el dispositivo"],
       body: ["Import a compatible JSON file. It replaces your current deck, so back up first.", "Importa un archivo JSON compatible. Reemplaza tu mazo actual; guarda antes una copia."] },
     { title: ["Try a learning session?", "¿Probamos una sesión?"],
       body: ["Explore a five-card learning example, or finish the tutorial here.", "Prueba un ejemplo de aprendizaje de cinco tarjetas o termina el tutorial aquí."] },

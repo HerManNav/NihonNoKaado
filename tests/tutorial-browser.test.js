@@ -718,7 +718,7 @@ test("Escape can skip the menu; blocked background clicks cannot clear or save c
   assert.equal(await page.locator("#home-screen").isVisible(), true);
 });
 
-test("catalog failure still allows finishing the tutorial and explains personal import", { skip: !chromium }, async t => {
+test("catalog failure still allows finishing the tutorial and explains device import", { skip: !chromium }, async t => {
   const page = await session(t, { language: "en", failCatalog: true });
   await manualEntry(page);
   await deckTools(page);
@@ -728,7 +728,7 @@ test("catalog failure still allows finishing the tutorial and explains personal 
   await page.locator("#add-button").click();
   await page.locator("#deck-tools-button").click();
   await page.locator("#import-action").click();
-  await page.locator(".own-deck-option").waitFor();
+  await page.getByRole("button", { name: "Import from device storage", exact: true }).waitFor();
   assert.match(await page.locator("#default-decks-status").textContent(), /503/);
 });
 

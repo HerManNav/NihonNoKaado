@@ -13,6 +13,8 @@
 
 ## Back priority
 
+On web and Android, the seven on-screen Back arrow buttons share an icon centered vertically with their localized label.
+
 Outside practice, an active tutorial consumes `JapaneseCardsHandleBack` first and shows the skip/replay reminder. Otherwise Back dismisses the overwrite or Drive trash dialog, language selector, word popup, and open deck menu before screen navigation. Escape and Cancel also dismiss the Drive trash dialog and keep the import list open. On a starter-deck confirmation, Android Back, Escape, and Cancel return to the starter-deck list and focus the selected option. While the deck is loading, the confirmation stays open. Back from the starter-deck list returns to its caller. Back also exits forms through their cancellation path, blocks export navigation while saving, returns About to Settings, and returns other deck features to their caller. In practice, browser Back, Android Back, and Escape ask before ending an unfinished session. Cancelling leaves the current card and grades in place. A completed session can return directly to Home. Web practice uses a same-page history entry and clears it on exit. At the root the handler returns false so Android can perform its normal Back behavior.
 
 ## First-use tutorial
@@ -38,7 +40,7 @@ Part one:
 11. JSON export explanation.
 12. Click Import deck.
 13. All five Most common starter-deck sizes as one highlighted group, with examples and replacement confirmation explained.
-14. Import my own deck and JSON replacement/backup guidance.
+14. Import from device storage and JSON replacement/backup guidance.
 15. Return Home with the centered replay reminder and Finish. When the learning switch is enabled, offer Start learning or Maybe later instead; Maybe later shows the Settings/i reminder, still at `15/15`, then Finish returns Home without adding demo cards.
 
 Part two (temporarily disabled; when enabled, also available directly from Home's `i`):
@@ -68,7 +70,7 @@ The six demonstration words are `mizu`, `konnichiwa`, `konbanwa`, `sumimasen`, `
 
 The guided session practises the six demonstration words through the normal weighted selection, reveal, drag/click grading, word popup, history, and summary code. The source pool is limited to those six words, with five attempts; an existing homograph can remain unchanged in the user's deck while the guided pool uses the demonstration meaning/example. The first card teaches reveal/grading, and its grade is excluded from frequency reminders. The second card teaches lookup; its tooltip reserves space for the word popup so meanings do not cover the tutorial buttons. Each later grade type gets one explanation after its exit animation; advancement waits for Next so a reminder cannot be lost, including on the fifth card. Between tips the blur and tooltip disappear, leaving normal practice controls and Skip tutorial. Learning history records actual grades once; the weights affect future sessions, as specified in [practice](practice.md).
 
-Exit removes the temporary inline row, restores any pre-existing draft and session-size selection/button states, resets the deck filter, removes inert state, closes the menu, and restores normal navigation. A skipped held grade cannot resume or grade another card. Successful completion stays on the summary; skipping returns Home. Starter-deck fetch errors retain Retry and Import my own deck; the tour can continue to practice. Clear, export, starter-deck loading, and personal-file import remain explanatory and do not execute during their tips.
+Exit removes the temporary inline row, restores any pre-existing draft and session-size selection/button states, resets the deck filter, removes inert state, closes the menu, and restores normal navigation. A skipped held grade cannot resume or grade another card. Successful completion stays on the summary; skipping returns Home. Starter-deck fetch errors retain Retry and Import from device storage; the tour can continue to practice. Clear, export, starter-deck loading, and device-file import remain explanatory and do not execute during their tips.
 
 ## Ownership and contracts
 

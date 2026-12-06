@@ -2395,7 +2395,7 @@ async function openDefaultDecks() {
     const importButton = document.createElement("button");
     importButton.className = "default-deck-option own-deck-option";
     importButton.type = "button";
-    importButton.textContent = "Import my own deck";
+    importButton.textContent = "Import from device storage";
     importButton.addEventListener("click", () => importFile.click());
     defaultDeckList.append(importButton);
   }

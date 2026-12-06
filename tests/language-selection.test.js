@@ -158,6 +158,16 @@ test("starter deck instructions have a Spanish translation", () => {
   assert.ok(!html.includes("Select a deck to replace the one saved in this browser."));
 });
 
+test("the Back and device import labels have Spanish translations", () => {
+  const runtime = makeLanguageRuntime();
+  const back = new FakeTextNode("Back");
+  const deviceImport = new FakeTextNode("Import from device storage");
+  runtime.nodes.push(back, deviceImport);
+  runtime.buttons[1].click();
+  assert.equal(back.nodeValue, "Volver");
+  assert.equal(deviceImport.nodeValue, "Importar desde el dispositivo");
+});
+
 test("the initial language selector fades in without repeating its cold-start animation", () => {
   assert.match(html, /class="language-gate is-initial-entry"/);
   assert.match(styles, /\.language-gate\.is-initial-entry\s*\{\s*animation:\s*gate-fade-in\s+420ms/);

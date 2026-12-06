@@ -17,7 +17,7 @@ Duplicates use trimmed, lowercased Japanese headwords. New entry matching an exi
 - `searchDeckCards` uses case-insensitive, trimmed literal substrings first. Fuzzy whole-word Levenshtein allows 0 edits below 3 query code points, 1 at 3–4, and 2 at 5+. Results sort by distance then original index. Literal highlight ranges map to original UTF-16 offsets and merge overlaps; fuzzy-only matches have no literal highlight. Empty query restores original order.
 - Deck tools open with touch/click, keyboard focus, or pointer hover; hover bridge must not intercept option clicks.
 - The [first-use tutorial](navigation-language.md#first-use-tutorial) demonstrates `mizu` through the existing example controller without saving it. The optional learning part and Home's `i` are temporarily disabled by the release switch in `tutorial.js`; their sample-saving implementation is retained for restoration. Existing cards and any prior inline draft are preserved. Clear/export/default-deck explanations temporarily suppress hover styling and prevent destructive actions.
-- The import page retains Import my own deck even if the starter-deck catalog fails; Retry remains available for the catalog.
+- Import from device storage opens the local JSON file picker. It remains available alongside Retry if the starter-deck catalog fails.
 
 ## Ownership
 
