@@ -6,7 +6,7 @@ const os = require('node:os');
 const vm = require('node:vm');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname,'..');
-const shared = ['index.html','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
+const shared = ['index.html','favicon.png','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
   'deck-sync-core.js','deck-sync.js','example-search.js','example-suggestions.js','language.js','tutorial.js',
   'privacy.html','terms.html','site-info.css'];
 
@@ -33,7 +33,7 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     for (const file of shared) assert.deepEqual(fs.readFileSync(path.join(directory,'android-app/www',file)),fs.readFileSync(path.join(root,file)));
     for (const file of Object.keys(fixtures)) assert.deepEqual(fs.readFileSync(path.join(directory,'android-app/www/decks',file)),fs.readFileSync(path.join(directory,'decks',file)));
     for (const file of ['source-data','unused.json','example-suggestions/part-999.json']) assert.equal(fs.existsSync(path.join(directory,'android-app/www/decks',file)),false,file);
-    const pwa = ['index.html','manifest.webmanifest','sw.js','icon-192.png','icon-512.png'];
+    const pwa = ['index.html','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','icon-maskable-512.png'];
     for (const file of pwa) write(`android-pwa/${file}`,fs.readFileSync(path.join(root,'android-pwa',file)));
     write('about.html',fs.readFileSync(path.join(root,'about.html')));
     write('sync-server/web-dist/retired.js','stale web asset');
