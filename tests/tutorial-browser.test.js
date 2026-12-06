@@ -299,21 +299,28 @@ test("touch grades both directions and sweeps hidden translations in the results
     const animation = grade === "correct" ? "is-correct-exit" : "is-confirming-miss";
     assert.equal(await card.evaluate((node, animation) => node.classList.contains(animation), animation), true);
     if (index === 0) {
-      const { duration, transforms } = await card.evaluate(node => {
+      const { duration, transforms, carry } = await card.evaluate(node => {
         const effect = node.getAnimations()[0].effect;
-        return { duration: effect.getTiming().duration, transforms: effect.getKeyframes().map(frame => frame.transform) };
+        return {
+          duration: effect.getTiming().duration,
+          transforms: effect.getKeyframes().map(frame => frame.transform),
+          carry: parseFloat(node.style.getPropertyValue("--release-carry")),
+        };
       });
       assert.equal(duration, 390);
       assert.match(transforms[1], /rotateY\(1\.12turn\)|rotateY\(403\.2deg\)/);
       assert.match(transforms.at(-1), /rotateY\(2turn\)|rotateY\(720deg\)/);
       assert.match(transforms.at(-1), /scaleY\(1\.55\)/);
       assert.equal(transforms.some(transform => /\bscale\(/.test(transform)), false);
+      const exitOffset = await page.evaluate(transform => new DOMMatrix(transform).m42, transforms.at(-1));
+      assert.equal(exitOffset, releaseY - y - 84 - carry);
     } else if (index === 1) {
       const offset = node => new DOMMatrix(getComputedStyle(node).transform).m42;
-      assert.equal(await card.evaluate(offset), releaseY - y);
+      const carry = await card.evaluate(node => parseFloat(node.style.getPropertyValue("--release-carry")));
+      assert.ok(carry >= 0 && carry <= 20);
       await page.waitForFunction(() => flashcard.classList.contains("is-miss-exit"));
       await page.waitForFunction(() => new DOMMatrix(getComputedStyle(flashcard).transform).m41 < -10);
-      assert.equal(await card.evaluate(offset), releaseY - y);
+      assert.equal(await card.evaluate(offset), releaseY - y + carry);
     }
     if (index < 4) await page.waitForFunction(index => practiceIndex === index + 1, index);
   }

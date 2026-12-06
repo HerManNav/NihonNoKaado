@@ -187,9 +187,9 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .flashcard-scrollbar:focus-visible { outline: 2px solid #797d64; outline-offset: -2px; border-radius: 8px; }
 .flashcard:is(:disabled, .is-dragging, .is-drag-snap) + .flashcard-scrollbar { visibility: hidden; }
 .flashcard:hover .flashcard-face { border-color: #c8c9bd; box-shadow: 0 2px 0 #d9d8ce, 0 7px 0 #e9e8e1, 0 20px 44px #20211f14; }
-.flashcard.is-confirming-miss { transform: translate3d(0, var(--drag-y, 0px), 0) rotate(0); transition: transform 190ms cubic-bezier(.35, .05, .75, .35); pointer-events: none; }
+.flashcard.is-confirming-miss { --miss-y: calc(var(--drag-y, 0px) + var(--release-carry, 0px)); transform: translate3d(0, var(--miss-y), 0) rotate(0); animation: miss-drift 100ms cubic-bezier(.16, .64, .34, 1); pointer-events: none; }
 .flashcard.is-confirming-miss .flashcard-face { animation: miss-pulse 360ms ease-out both; border-color: #d2958b; }
-.flashcard.is-confirming-miss.is-miss-exit { transform: translate3d(-115%, var(--drag-y, 0px), 0) rotate(-9deg); }
+.flashcard.is-confirming-miss.is-miss-exit { transform: translate3d(-115%, var(--miss-y), 0) rotate(-9deg); transition: transform 190ms cubic-bezier(.35, .05, .75, .35); }
 .flashcard.is-correct-exit { animation: correct-spin 390ms cubic-bezier(.2, .62, .45, 1) both; pointer-events: none; }
 .flashcard.is-correct-exit .flashcard-face { background: linear-gradient(145deg, #f8fcf6, #dcebd6); border-color: #a1bc95; }
 .flashcard.is-dragging { cursor: grabbing; transform: translate3d(var(--drag-x, 0px), var(--drag-y, 0px), 0) rotate(var(--drag-rotation, 0deg)); transition: none; }
@@ -254,11 +254,15 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .word-translation-popup[hidden] { display: none; }
 .word-translation-line + .word-translation-line { border-top: 1px solid #ffffff30; margin-top: 5px; padding-top: 5px; }
 @media (hover: none) { .word-translation-popup { pointer-events: auto; } }
+@keyframes miss-drift {
+  from { transform: translate3d(0, var(--drag-y, 0px), 0) rotate(0); }
+  to { transform: translate3d(0, var(--miss-y), 0) rotate(0); }
+}
 @keyframes miss-pulse { 0%, 100% { background-color: #f3d9d4; } 42% { background-color: #fbeeea; } }
 @keyframes correct-spin {
   0% { opacity: 1; transform: perspective(860px) translateY(var(--drag-y, 0px)) rotateY(0turn) scaleY(1); }
-  56% { opacity: .84; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 32px)) rotateY(1.12turn) scaleY(1.34); }
-  100% { opacity: 0; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 84px)) rotateY(2turn) scaleY(1.55); }
+  56% { opacity: .84; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 32px - .86 * var(--release-carry, 0px))) rotateY(1.12turn) scaleY(1.34); }
+  100% { opacity: 0; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 84px - var(--release-carry, 0px))) rotateY(2turn) scaleY(1.55); }
 }
 @keyframes drop-zone-guide { 28%, 48% { background: var(--zone-active); border-color: var(--zone-text); } }
 @keyframes finale-spin {
@@ -269,6 +273,7 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 @keyframes answer-appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) {
   .flashcard-inner { transition: none; }
+  .flashcard.is-confirming-miss { animation: none; }
   .flashcard.is-correct-exit { animation: none; transform: translateY(var(--drag-y, 0px)); }
   .is-guiding-grade .practice-drop-zone::before { animation: none; background: var(--zone-active); border-color: var(--zone-text); }
 }

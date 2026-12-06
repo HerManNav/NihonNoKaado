@@ -1815,7 +1815,7 @@ function commitCurrentGrade(grade) {
   return true;
 }
 
-function gradePracticeCard(grade, releaseY = 0) {
+function gradePracticeCard(grade, releaseY = 0, releaseSpeed = 0) {
   if (!commitCurrentGrade(grade)) return false;
   const correct = grade === "correct";
   const reducedMotion = prefersReducedPracticeMotion();
@@ -1829,6 +1829,8 @@ function gradePracticeCard(grade, releaseY = 0) {
   laterDropZone.classList.remove("is-drop-approaching");
   flashcard.classList.remove("is-dragging", "is-drag-snap", "is-denied-jitter");
   flashcard.style.setProperty("--drag-y", `${releaseY}px`);
+  const carry = reducedMotion ? 0 : Math.min(correct ? 120 : 20, releaseSpeed * (correct ? 76 : 14));
+  flashcard.style.setProperty("--release-carry", `${Math.round(carry)}px`);
   navigator.vibrate?.(correct ? [170, 100, 55] : 65);
   if (correct) {
     flashcard.classList.add("is-correct-exit");
@@ -1978,6 +1980,7 @@ function endSummaryTouch(event) {
 function clearFlashcardDragStyles() {
   flashcard.style.removeProperty("--drag-x");
   flashcard.style.removeProperty("--drag-y");
+  flashcard.style.removeProperty("--release-carry");
   flashcard.style.removeProperty("--drag-rotation");
   flashcard.style.removeProperty("--flashcard-drag-bg");
   correctDropZone.classList.remove("is-drop-approaching");
@@ -2021,6 +2024,7 @@ function startFlashcardDrag(event) {
     startTarget: event.target,
     startX: event.clientX,
     startY: event.clientY,
+    verticalSamples: [{ y: event.clientY, time: event.timeStamp }],
     width: rect.width || 320,
     gradeThreshold: flashcardGradeThreshold(rect),
     axis: null,
@@ -2048,6 +2052,9 @@ function moveFlashcardDrag(event) {
     flashcard.style.setProperty("--drag-x", `${deltaX}px`);
     flashcard.style.setProperty("--drag-rotation", `${Math.max(-9, Math.min(9, horizontalRatio * 16))}deg`);
   } else {
+    const samples = flashcardDrag.verticalSamples;
+    samples.push({ y: event.clientY, time: event.timeStamp });
+    if (samples.length > 12) samples.shift();
     const ratio = Math.min(1, Math.abs(deltaY) / flashcardDrag.gradeThreshold);
     flashcard.style.setProperty("--drag-y", `${deltaY}px`);
     const tint = deltaY < 0 ? "202, 228, 193" : "239, 191, 184";
@@ -2106,9 +2113,19 @@ function showSwipeDeniedFeedback() {
   }, 185);
 }
 
+function flashcardReleaseSpeed(samples, event, direction) {
+  const last = samples.at(-1);
+  if (!last || event.timeStamp - last.time >= 90) return 0;
+  const start = samples.find(sample => event.timeStamp - sample.time <= 90 && sample.time < last.time)
+    ?? samples.at(-2);
+  if (!start || !(start.time < event.timeStamp)) return 0;
+  const elapsed = Math.max(16, event.timeStamp - start.time);
+  return Math.max(0, direction * (event.clientY - start.y) / elapsed);
+}
+
 function endFlashcardDrag(event) {
   if (!flashcardDrag || event.pointerId !== flashcardDrag.pointerId) return;
-  const { dragging, startX, startY, axis, startTarget, width, gradeThreshold } = flashcardDrag;
+  const { dragging, startX, startY, axis, startTarget, width, gradeThreshold, verticalSamples } = flashcardDrag;
   flashcardDrag = null;
   const startedOnRomajiToken = startTarget instanceof Element && startTarget.closest(".romaji-token");
   const deltaX = event.clientX - startX;
@@ -2135,7 +2152,11 @@ function endFlashcardDrag(event) {
 
   const horizontalThreshold = Math.max(60, width * 0.18);
   if (axis === "vertical") {
-    if (Math.abs(deltaY) >= gradeThreshold && gradePracticeCard(deltaY < 0 ? "correct" : "incorrect", deltaY)) return;
+    if (Math.abs(deltaY) >= gradeThreshold) {
+      const direction = Math.sign(deltaY);
+      const releaseSpeed = flashcardReleaseSpeed(verticalSamples, event, direction);
+      if (gradePracticeCard(direction < 0 ? "correct" : "incorrect", deltaY, releaseSpeed)) return;
+    }
     resetFlashcardDrag();
     return;
   }

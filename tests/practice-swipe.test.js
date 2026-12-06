@@ -120,7 +120,7 @@ function makeHarness() {
   [
     "normalizeDeckWord", "isValidDeckId", "persistActiveDeckIdentity", "loadDeckIdentity", "defaultDeckIdentityId",
     "canonicalDeckContent", "startFlashcardDrag", "moveFlashcardDrag", "endFlashcardDrag", "cancelFlashcardDrag",
-    "flashcardGradeThreshold", "commitCurrentGrade", "gradePracticeCard", "setGradeZonesEnabled",
+    "flashcardGradeThreshold", "flashcardReleaseSpeed", "commitCurrentGrade", "gradePracticeCard", "setGradeZonesEnabled",
     "schedulePracticeAdvance", "prefersReducedPracticeMotion", "transitionFlashcardSwipe", "navigateWithFlashcardSwipe",
     "advanceReview", "finishPracticeAdvance", "cancelPracticeTimers", "handleFlashcardAction", "handlePracticeGradeAction",
     "renderPracticeSummary", "loadLearningStore", "saveLearningStore", "learningWeightFromStore", "commitLearning",
@@ -130,8 +130,8 @@ function makeHarness() {
   return { context, flashcard, timers, stored };
 }
 
-function pointer(context, type, x, y, target = {}) {
-  return { pointerId: 1, pointerType: type, clientX: x, clientY: y, target, isPrimary: true, button: 0, cancelable: true, preventDefault() {} };
+function pointer(context, type, x, y, target = {}, timeStamp = 0) {
+  return { pointerId: 1, pointerType: type, clientX: x, clientY: y, timeStamp, target, isPrimary: true, button: 0, cancelable: true, preventDefault() {} };
 }
 
 test("a left swipe on the current revealed card does not grade or advance", () => {
@@ -180,6 +180,37 @@ test("an upward drag spins out, vibrates long then short, and grades only once",
   assert.equal(exit.delay, 390);
   exit.fn();
   assert.equal(swipe.context.practiceIndex, 1);
+});
+
+test("release speed adds more carry upward than downward and stops after a pause", () => {
+  function carry(direction, duration, pause = 5, reduceMotion = false) {
+    const { context, flashcard } = makeHarness();
+    context.window.matchMedia = () => ({ matches: reduceMotion });
+    context.practicePhase = "revealed";
+    context.event = pointer(context, "touch", 160, 140, {}, 100);
+    vm.runInContext("startFlashcardDrag(event)", context);
+    for (const fraction of [1 / 3, 2 / 3, 1]) {
+      context.event = pointer(context, "touch", 160, 140 + direction * 120 * fraction, {}, 100 + duration * fraction);
+      vm.runInContext("moveFlashcardDrag(event)", context);
+    }
+    context.event = pointer(context, "touch", 160, 140 + direction * 120, {}, 100 + duration + pause);
+    vm.runInContext("endFlashcardDrag(event)", context);
+    assert.equal(context.attemptGrades[0], direction < 0 ? "correct" : "incorrect");
+    return parseFloat(flashcard.style["--release-carry"]);
+  }
+
+  const slowUp = carry(-1, 240);
+  const fastUp = carry(-1, 60);
+  const slowDown = carry(1, 240);
+  const fastDown = carry(1, 60);
+  assert.ok(fastUp > slowUp && slowUp > 0);
+  assert.ok(fastDown > slowDown && slowDown > 0);
+  assert.ok(fastUp >= fastDown * 4);
+  const sparseUp = carry(-1, 360);
+  assert.ok(sparseUp > 0 && sparseUp < slowUp);
+  assert.equal(carry(-1, 60, 120), 0);
+  assert.equal(carry(1, 60, 120), 0);
+  assert.equal(carry(-1, 60, 5, true), 0);
 });
 
 test("short and cancelled horizontal swipes do not grade", () => {
@@ -288,6 +319,7 @@ test("a miss pulses at the release position then slides left with a single vibra
   assert.equal(context.attemptGrades[0], "incorrect");
   assert.equal(context.lastVibration, 65);
   assert.equal(flashcard.style["--drag-y"], "120px");
+  assert.equal(flashcard.style["--release-carry"], "0px");
   assert.equal(flashcard.classList.contains("is-drag-snap"), false);
   assert.equal(flashcard.classList.contains("is-confirming-miss"), true);
   const hold = timers.get(context.practiceAdvanceTimer);
@@ -447,7 +479,7 @@ test("feedback layout, miss action, summary, and responsive gesture affordances 
   assert.ok(html.indexOf('id="flashcard"') < html.indexOf('id="remember-later-button"'));
   assert.doesNotMatch(html, /practice-action-slot/);
   assert.match(styles, /\.session-progress \{[^\n]*flex: none;[^\n]*width: 100%/);
-  assert.match(styles, /\.is-confirming-miss\.is-miss-exit \{ transform: translate3d\(-115%, var\(--drag-y/);
+  assert.match(styles, /\.is-confirming-miss\.is-miss-exit \{ transform: translate3d\(-115%, var\(--miss-y/);
   assert.match(styles, /\.practice-drop-zone \{[^\n]*justify-content: center/);
   assert.match(styles, /\.summary-missed-list \{[^\n]*text-align: center/);
   assert.match(styles, /\.summary-missed-list li \{[^\n]*text-align: center/);
