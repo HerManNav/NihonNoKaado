@@ -6,7 +6,7 @@ const os = require('node:os');
 const vm = require('node:vm');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname,'..');
-const shared = ['index.html','favicon-cards.png','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
+const shared = ['index.html','favicon-cards.png','favicon-cards-light.png','favicon.js','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
   'deck-sync-core.js','deck-sync.js','example-search.js','example-suggestions.js','language.js','tutorial.js',
   'privacy.html','terms.html','site-info.css'];
 
@@ -47,6 +47,42 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     fs.rmSync(directory,{recursive:true,force:true});
   }
   assert.equal(fs.existsSync(directory),false);
+});
+
+test('browser tabs select the beveled favicon only when light mode matches', () => {
+  const script = fs.readFileSync(path.join(root, 'favicon.js'), 'utf8');
+  for (const [page, prefix] of [['index.html', ''], ['android-pwa/index.html', '../']]) {
+    const html = fs.readFileSync(path.join(root, page), 'utf8');
+    const original = `${prefix}favicon-cards.png`;
+    const beveled = `${prefix}favicon-cards-light.png`;
+    assert.ok(html.includes(`href="${original}" data-light-href="${beveled}"`));
+    assert.ok(html.includes(`src="${prefix}favicon.js"`));
+
+    for (const matches of [false, true]) {
+      let href = original;
+      let onChange;
+      const icon = {
+        dataset: { lightHref: beveled },
+        getAttribute() { return href; },
+        setAttribute(name, value) { assert.equal(name, 'href'); href = value; },
+      };
+      vm.runInNewContext(script, {
+        document: { querySelector: () => icon },
+        window: {
+          matchMedia(query) {
+            assert.equal(query, '(prefers-color-scheme: light)');
+            return {
+              matches,
+              addEventListener(event, listener) { assert.equal(event, 'change'); onChange = listener; },
+            };
+          },
+        },
+      });
+      assert.equal(href, matches ? beveled : original);
+      onChange({ matches: !matches });
+      assert.equal(href, matches ? original : beveled);
+    }
+  }
 });
 
 test('browser script order exposes form parsing, corrections and example navigation without CommonJS',async()=> {
