@@ -47,7 +47,7 @@ await Promise.all(runtimeDecks.map(async (file) => {
 }));
 
 if (browserBundle) {
-  await Promise.all(["about.html", "privacy.html", "site-info.css"].map(file => (
+  await Promise.all(["about.html", "privacy.html", "terms.html", "site-info.css"].map(file => (
     copyFile(path.join(sourceDirectory, file), path.join(webDirectory, file))
   )));
   const pwaDirectory = path.join(webDirectory, "android-pwa");

@@ -21,7 +21,9 @@ function isDeckId(value) {
 
 function authPage(success, reason) {
   let title = success ? "Google sign-in complete" : "Google sign-in did not complete";
-  let message = success ? "Return to JapanCards to sync your decks." : "Return to JapanCards to try again.";
+  let message = success
+    ? "Return to JapanCards. To load a synced deck, open View deck → Deck tools → Import deck and select it under Google Drive decks."
+    : "Return to JapanCards to try again.";
   if (reason === DRIVE_PERMISSION_REQUIRED) {
     title = "Google Drive access required";
     message = "Return to JapanCards, turn sync on again, and select the Drive file permission on Google's consent screen.";

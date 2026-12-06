@@ -34,7 +34,7 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     for (const file of ['source-data','unused.json','example-suggestions/part-999.json']) assert.equal(fs.existsSync(path.join(directory,'android-app/www/decks',file)),false,file);
     const pwa = ['index.html','manifest.webmanifest','sw.js','icon-192.png','icon-512.png'];
     for (const file of pwa) write(`android-pwa/${file}`,fs.readFileSync(path.join(root,'android-pwa',file)));
-    const publicPages = ['about.html','privacy.html','site-info.css'];
+    const publicPages = ['about.html','privacy.html','terms.html','site-info.css'];
     for (const file of publicPages) write(file,fs.readFileSync(path.join(root,file)));
     write('sync-server/web-dist/retired.js','stale web asset');
     execFileSync(process.execPath,[path.join(directory,'android-app/scripts/copy-web.mjs'),'--browser'],{encoding:'utf8'});

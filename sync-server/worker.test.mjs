@@ -168,7 +168,9 @@ test("OAuth requires the original state and private polling proof", async () => 
   assert.match(await (await sync.callback(`${pending.ticket}.${randomKey()}`, "owner")).text(), /did not complete/);
   assert.equal(sync.counts().tokenExchanges, 0);
   assert.deepEqual(await (await sync.status(pending)).json(), { status: "pending", testing: true });
-  assert.match(await (await sync.callback(state, "owner")).text(), /sign-in complete/);
+  const successPage = await (await sync.callback(state, "owner")).text();
+  assert.match(successPage, /sign-in complete/);
+  assert.match(successPage, /View deck → Deck tools → Import deck and select it under Google Drive decks/);
   assert.equal((await sync.status(badProof)).status, 401);
   const result = await (await sync.status(pending)).json();
   assert.equal(result.status, "complete");
