@@ -771,9 +771,35 @@ test("Prev crosses Home, entry, menu, and import steps without losing the demo o
   await page.locator("#starter-deck-options .default-deck-option").last().click();
   await page.locator("#default-deck-confirm-screen").waitFor({ state: "visible" });
   await page.locator("#cancel-default-deck-load").click();
-  await page.locator("#deck-screen").waitFor({ state: "visible" });
+  await page.locator("#default-decks-screen").waitFor({ state: "visible" });
   assert.equal(await page.locator("#starter-deck-options .default-deck-option").count(), 5);
   assert.equal(await page.evaluate(key => localStorage.getItem(key), deckKey), before);
+});
+
+test("starter-deck Cancel, Escape, and system Back return to the selected option", { skip: !chromium }, async t => {
+  const page = await session(t, { language: "en", seen: true, saved: true, learningTutorial: false });
+  const originalDeck = await page.evaluate(key => localStorage.getItem(key), deckKey);
+  const option = page.locator("#starter-deck-options .default-deck-option").last();
+  const cancel = page.locator("#cancel-default-deck-load");
+  await page.locator("#add-button").click();
+  await page.locator("#deck-tools-button").press("Enter");
+  await page.locator("#import-action").click();
+
+  for (const dismiss of [
+    () => cancel.click(),
+    () => page.keyboard.press("Escape"),
+    async () => assert.equal(await page.evaluate(() => window.JapaneseCardsHandleBack()), true),
+  ]) {
+    await option.click();
+    await page.locator("#default-deck-confirm-screen").waitFor({ state: "visible" });
+    await dismiss();
+    await page.locator("#default-decks-screen").waitFor({ state: "visible" });
+    assert.equal(await option.evaluate(element => element === document.activeElement), true);
+  }
+
+  await page.keyboard.press("Escape");
+  await page.locator("#deck-screen").waitFor({ state: "visible" });
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), deckKey), originalDeck);
 });
 
 test("all-correct sessions handle save failures, restore session size, and replay without duplicate words", { skip: !chromium }, async t => {

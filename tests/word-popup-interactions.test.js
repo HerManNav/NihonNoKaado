@@ -174,12 +174,14 @@ test("system back follows the active screen and cancels confirmations and forms"
   vm.runInContext('showScreen("defaults")', context);
   assert.equal(back(), true);
   assert.equal(vm.runInContext('screens.home.hidden', context), false);
-  vm.runInContext('showScreen("defaultConfirm"); defaultDeckLoadInProgress = true', context);
+  vm.runInContext('deckFeatureReturnScreen = "deck"; showScreen("defaultConfirm"); defaultDeckLoadInProgress = true', context);
   assert.equal(back(), true);
   assert.equal(vm.runInContext('screens.defaultConfirm.hidden', context), false);
   vm.runInContext('defaultDeckLoadInProgress = false', context);
   assert.equal(back(), true);
   assert.equal(vm.runInContext('screens.defaults.hidden', context), false);
+  assert.equal(back(), true);
+  assert.equal(vm.runInContext('screens.deck.hidden', context), false);
   vm.runInContext('formReturnScreen = "deck"; showScreen("add")', context);
   assert.equal(back(), true);
   assert.equal(vm.runInContext('screens.deck.hidden', context), false);

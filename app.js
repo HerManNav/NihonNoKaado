@@ -172,6 +172,7 @@ let deckFeatureReturnScreen = "home";
 let hiraganaManuallyEdited = false;
 let addFeedbackTimeout = null;
 let pendingDefaultDeck = null;
+let pendingDefaultDeckTrigger = null;
 let defaultDeckLoadInProgress = false;
 let fingerprintRegistrationSequence = 0;
 const fingerprintRegistrationByContent = Object.create(null);
@@ -1102,7 +1103,7 @@ window.JapaneseCardsHandleBack = function handleSystemBack() {
     return true;
   }
   if (!screens.defaultConfirm.hidden) {
-    if (!defaultDeckLoadInProgress) cancelDefaultDeckLoad();
+    cancelDefaultDeckLoad();
     return true;
   }
   if (!screens.add.hidden) {
@@ -2497,14 +2498,15 @@ function renderDefaultDecks(decks) {
     const description = document.createElement("span");
     description.textContent = `${deck.count} ${deck.count === 1 ? "card" : "cards"}`;
     button.append(name, description);
-    button.addEventListener("click", () => requestDefaultDeckLoad(deck));
+    button.addEventListener("click", () => requestDefaultDeckLoad(deck, button));
     options.append(button);
   });
   defaultDeckList.replaceChildren(options);
 }
 
-function requestDefaultDeckLoad(deck) {
+function requestDefaultDeckLoad(deck, trigger) {
   pendingDefaultDeck = deck;
+  pendingDefaultDeckTrigger = trigger;
   defaultDeckConfirmTitle.textContent = cards.length ? "Replace your deck?" : "Load this deck?";
   defaultDeckConfirmDescription.textContent = cards.length
     ? `“${deck.name}” contains ${deck.count} cards. It will replace your current deck of ${cards.length} ${cards.length === 1 ? "card" : "cards"}.`
@@ -2516,14 +2518,15 @@ function requestDefaultDeckLoad(deck) {
   confirmDefaultDeckLoadButton.textContent = cards.length ? "Replace and load" : "Load deck";
   confirmDefaultDeckLoadButton.disabled = false;
   cancelDefaultDeckLoadButton.disabled = false;
-  showScreen("defaultConfirm");
-  cancelDefaultDeckLoadButton.focus();
+  showScreen("defaultConfirm", () => cancelDefaultDeckLoadButton.focus());
 }
 
 function cancelDefaultDeckLoad() {
   if (defaultDeckLoadInProgress) return;
+  const trigger = pendingDefaultDeckTrigger;
   pendingDefaultDeck = null;
-  returnFromDeckFeature();
+  pendingDefaultDeckTrigger = null;
+  showScreen("defaults", () => trigger?.focus());
 }
 
 async function loadDefaultDeck() {
@@ -2548,6 +2551,7 @@ async function loadDefaultDeck() {
     cards = importedCards;
     renderDeckList();
     pendingDefaultDeck = null;
+    pendingDefaultDeckTrigger = null;
     returnFromDeckFeature();
   } catch (error) {
     defaultDeckConfirmStatus.textContent = `${defaultDeckErrorMessage(`decks/${deck.file}`, error)} Your current deck is unchanged; try again.`;
@@ -2693,12 +2697,11 @@ document.addEventListener("keydown", (event) => {
   }
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !screens.defaultConfirm.hidden && !defaultDeckLoadInProgress) {
-    cancelDefaultDeckLoad();
-  }
-});
-document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  if (!screens.defaultConfirm.hidden) {
+    cancelDefaultDeckLoad();
+    return;
+  }
   if (!screens.defaults.hidden || !screens.clear.hidden || (!screens.export.hidden && !exportInProgress)) {
     returnFromDeckFeature();
   }

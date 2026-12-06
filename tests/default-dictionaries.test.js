@@ -85,10 +85,10 @@ test("import opens default decks and selection opens confirmation", () => {
   assert.match(html, /id="confirm-default-deck-load"[^>]*>Replace and load<\/button>/);
   assert.match(app, /button\.addEventListener\("click", \(\) => requestDefaultDeckLoad\(deck, button\)\)/);
 
-  const showConfirmationIndex = app.indexOf('showScreen("defaultConfirm");', app.indexOf("function requestDefaultDeckLoad"));
+  const showConfirmationIndex = app.indexOf('showScreen("defaultConfirm",', app.indexOf("function requestDefaultDeckLoad"));
   const loadFunctionIndex = app.indexOf("async function loadDefaultDeck()");
   const fetchIndex = app.indexOf('const response = await fetch(`decks/${deck.file.split("/").map(encodeURIComponent).join("/")}`);');
-  const saveIndex = app.indexOf("if (!saveCards(importedCards, defaultDeckId)) throw");
+  const saveIndex = app.indexOf("if (!saveCards(importedCards, defaultDeckId,");
   const replaceIndex = app.indexOf("cards = importedCards;", saveIndex);
   assert.ok(showConfirmationIndex >= 0 && showConfirmationIndex < fetchIndex);
   assert.ok(loadFunctionIndex >= 0 && loadFunctionIndex < fetchIndex);
@@ -99,9 +99,8 @@ test("import opens default decks and selection opens confirmation", () => {
 });
 
 test("cancel and Escape return to the list without loading the selected deck", () => {
-  assert.match(app, /function cancelDefaultDeckLoad\(\)[\s\S]*?pendingDefaultDeck = null;[\s\S]*?showScreen\("defaults"\)/);
-  assert.match(app, /trigger\?\.focus\(\)/);
-  assert.match(app, /event\.key === "Escape" && !screens\.defaultConfirm\.hidden && !defaultDeckLoadInProgress\)[\s\S]*?cancelDefaultDeckLoad\(\)/);
+  assert.match(app, /function cancelDefaultDeckLoad\(\) \{\s*if \(defaultDeckLoadInProgress\) return;[\s\S]*?pendingDefaultDeck = null;[\s\S]*?showScreen\("defaults", \(\) => trigger\?\.focus\(\)\)/);
+  assert.match(app, /if \(event\.key !== "Escape"\) return;\s*if \(!screens\.defaultConfirm\.hidden\) \{\s*cancelDefaultDeckLoad\(\);\s*return;/);
 });
 
 test("source attributions appear in About", () => {
