@@ -146,7 +146,7 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 @media (prefers-reduced-motion: reduce) { .tutorial-tooltip.is-appearing { animation: none; } }
 
 .practice-screen, .form-screen { display: flex; flex-direction: column; }
-.practice-screen:not(.is-summary) { height: 100vh; height: 100dvh; min-height: 0; padding-top: max(clamp(10px, 3.2dvh, 32px), env(safe-area-inset-top)); padding-bottom: env(safe-area-inset-bottom, 0px); overflow: clip; }
+.practice-screen:not(.is-summary) { height: 100vh; height: 100dvh; min-height: 0; padding-top: max(clamp(10px, 3.2dvh, 32px), env(safe-area-inset-top)); padding-bottom: calc(2cm - 38px + env(safe-area-inset-bottom, 0px)); overflow: clip; }
 .practice-screen > .screen-header { flex: none; }
 .screen-header { display: flex; align-items: center; justify-content: space-between; min-height: 38px; }
 .screen-header .subtle-text { margin: 0; }
@@ -156,21 +156,27 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .tutorial-active.tutorial-lookup .practice-content { padding-top: min(calc(var(--tutorial-tip-height, 180px) / 2), 14dvh); }
 .deck-credit { max-width: 360px; margin: 8px auto 0; font-size: 11px; line-height: 1.45; text-align: center; }
 .practice-card-stage { display: flex; flex: 1; flex-direction: column; justify-content: center; width: 100%; min-height: 0; gap: clamp(8px, 2dvh, 18px); }
-.flashcard { position: relative; z-index: 1; isolation: isolate; perspective: 1100px; flex: 0 1 clamp(250px, 42dvh, 356px); width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 18px; background: transparent; box-shadow: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); text-align: center; color: inherit; white-space: pre-wrap; overflow: visible; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.practice-card-frame { --card-pad-y: clamp(16px, 4.2dvh, 38px); position: relative; flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.flashcard { position: relative; z-index: 1; isolation: isolate; perspective: 1100px; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 18px; background: transparent; box-shadow: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); text-align: center; color: inherit; overflow: visible; touch-action: none; -webkit-tap-highlight-color: transparent; }
 .flashcard:focus:not(:focus-visible) { outline: none; }
 .flashcard:focus-visible { outline: 3px solid #797d6450; outline-offset: 3px; }
 .flashcard, .flashcard * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .flashcard-inner { position: relative; z-index: 1; display: grid; grid-template-areas: "card"; grid-template-rows: minmax(0, 1fr); width: 100%; transform-style: preserve-3d; transition: transform 400ms cubic-bezier(.2,.7,.3,1); }
 .flashcard.is-render-reset .flashcard-inner { transition: none; }
 .flashcard.is-flipped .flashcard-inner { transform: rotateY(180deg); }
-.flashcard-face { --card-pad-y: clamp(16px, 4.2dvh, 38px); position: relative; grid-area: card; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: var(--card-pad-y) clamp(18px, 6vw, 30px); border: 1px solid #e3e2d9; border-radius: 18px; background: #fff; box-shadow: 0 2px 0 #e1e0d8, 0 7px 0 #eeede7, 0 18px 40px #20211f10; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flashcard-face { position: relative; grid-area: card; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: var(--card-pad-y) clamp(18px, 6vw, 30px); border: 1px solid #e3e2d9; border-radius: 18px; background: #fff; box-shadow: 0 2px 0 #e1e0d8, 0 7px 0 #eeede7, 0 18px 40px #20211f10; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .flashcard-face::before { content: ""; position: absolute; z-index: 0; inset: 12px; border: 1px solid #f0efe9; border-radius: 11px; pointer-events: none; }
 .flashcard-face::after { content: "文"; position: absolute; z-index: 0; right: 22px; bottom: 16px; color: #deded5; font-size: 16px; font-weight: 600; line-height: 1; pointer-events: none; }
 .flashcard-back { transform: rotateY(180deg); }
-.flashcard-scroll { display: block; width: 100%; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b8bbaf transparent; touch-action: none; }
-.flashcard-scroll.is-scrollable { touch-action: pan-y; }
+.flashcard-scroll { display: block; width: 100%; min-height: 0; max-height: 100%; overflow: hidden; }
 .flashcard-copy { display: flex; flex-direction: column; align-items: center; min-width: 0; overflow-wrap: anywhere; }
-.flashcard-face:has(.is-scrollable)::after { content: ""; left: 50%; right: auto; bottom: calc((var(--card-pad-y) - 4px) / 2); width: 26px; height: 4px; border-radius: 4px; background: #bdc2b5; transform: translateX(-50%); }
+.flashcard-scrollbar { position: absolute; z-index: 2; top: var(--card-pad-y); right: 2px; width: 24px; height: calc(100% - var(--card-pad-y) - var(--card-pad-y)); margin: 0; padding: 0; border: 0; background: transparent; appearance: none; -webkit-appearance: none; writing-mode: vertical-lr; direction: ltr; touch-action: none; cursor: ns-resize; }
+.flashcard-scrollbar::-webkit-slider-runnable-track { width: 6px; height: 100%; border-radius: 8px; background: #ecece6; }
+.flashcard-scrollbar::-moz-range-track { width: 6px; height: 100%; border-radius: 8px; background: #ecece6; }
+.flashcard-scrollbar::-webkit-slider-thumb { width: 6px; height: var(--thumb-height, 36px); border: 0; border-radius: 8px; background: #919987; appearance: none; -webkit-appearance: none; }
+.flashcard-scrollbar::-moz-range-thumb { width: 6px; height: var(--thumb-height, 36px); border: 0; border-radius: 8px; background: #919987; }
+.flashcard-scrollbar:focus-visible { outline: 2px solid #797d64; outline-offset: -2px; border-radius: 8px; }
+.flashcard:is(:disabled, .is-dragging, .is-drag-snap) + .flashcard-scrollbar { visibility: hidden; }
 .flashcard:hover .flashcard-face { border-color: #c8c9bd; box-shadow: 0 2px 0 #d9d8ce, 0 7px 0 #e9e8e1, 0 20px 44px #20211f14; }
 .flashcard.is-confirming-miss { transform: translate3d(0, var(--drag-y, 0px), 0) rotate(0); transition: transform 190ms cubic-bezier(.35, .05, .75, .35); pointer-events: none; }
 .flashcard.is-confirming-miss .flashcard-face { animation: miss-pulse 360ms ease-out both; border-color: #d2958b; }
@@ -186,6 +192,7 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .flashcard.is-swipe-enter-from-left { animation: swipe-enter-from-left 220ms cubic-bezier(.2, .7, .3, 1) both; }
 .flashcard.is-swipe-enter-from-right { animation: swipe-enter-from-right 220ms cubic-bezier(.2, .7, .3, 1) both; }
 .flashcard.is-denied-jitter { animation: denied-jitter 320ms ease-out; }
+.prompt-word, .answer-word { white-space: pre-wrap; }
 .prompt-word { font-size: clamp(30px, 7vw, 48px); font-weight: 650; letter-spacing: -.04em; line-height: 1.2; overflow-wrap: anywhere; }
 .romaji-word { display: block; }
 .romaji-token { border-radius: 3px; -webkit-tap-highlight-color: transparent; }
@@ -240,10 +247,9 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 @media (hover: none) { .word-translation-popup { pointer-events: auto; } }
 @keyframes miss-pulse { 0%, 100% { background-color: #f3d9d4; } 42% { background-color: #fbeeea; } }
 @keyframes correct-spin {
-  0% { opacity: 1; transform: perspective(860px) translateY(var(--drag-y, 0px)) rotateY(0turn) scale(1) scaleY(1); }
-  30% { opacity: .96; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 22px)) rotateY(.18turn) scale(.5) scaleY(1.42); }
-  60% { opacity: .76; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 48px)) rotateY(.56turn) scale(.34) scaleY(1.51); }
-  100% { opacity: 0; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 84px)) rotateY(1turn) scale(.16) scaleY(1.55); }
+  0% { opacity: 1; transform: perspective(860px) translateY(var(--drag-y, 0px)) rotateY(0turn) scaleY(1); }
+  56% { opacity: .84; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 32px)) rotateY(.56turn) scaleY(1.34); }
+  100% { opacity: 0; transform: perspective(860px) translateY(calc(var(--drag-y, 0px) - 84px)) rotateY(1turn) scaleY(1.55); }
 }
 @keyframes drop-zone-guide { 28%, 48% { background: var(--zone-active); border-color: var(--zone-text); } }
 @keyframes finale-spin {

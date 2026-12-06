@@ -104,6 +104,7 @@
     "Export deck": "Exportar mazo",
     "View deck (0)": "Ver mazo (0)",
     "Practice": "Práctica",
+    "Scroll card content": "Desplazar el contenido de la tarjeta",
     "Language": "Idioma",
     "← Back": "← Volver",
     "Tap the card to discover its meaning before moving on.": "Toca la tarjeta para descubrir su significado antes de continuar.",

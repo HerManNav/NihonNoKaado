@@ -122,6 +122,7 @@ function renderAddDeckMatches() {
 const flashcard = document.querySelector("#flashcard");
 const flashcardInner = flashcard.querySelector(".flashcard-inner");
 const flashcardScrollAreas = flashcard.querySelectorAll(".flashcard-scroll");
+const flashcardScrollbar = document.querySelector("#flashcard-scrollbar");
 const wordTranslationPopup = document.querySelector("#word-translation-popup");
 const promptWord = document.querySelector("#prompt-word");
 const backPromptWord = document.querySelector("#back-prompt-word");
@@ -1571,6 +1572,7 @@ function renderPracticeCard(entranceAnimation = "", focusCard = false) {
   flashcard.disabled = practicePhase === "flipping" || practicePhase === "exiting";
   advancingPractice = flashcard.disabled;
   flashcard.setAttribute("aria-expanded", String(showFullCard));
+  updateFlashcardScrollbar();
   progressLabel.textContent = `${practiceIndex} of ${practiceTarget} completed`;
   renderSessionProgress();
   if (focusCard) flashcard.focus({ preventScroll: true });
@@ -1761,6 +1763,7 @@ function finishFlip(generation) {
   const entry = practiceDeck[practiceIndex];
   practiceAnnouncement.textContent = sessionDirection === "english" ? entry?.card?.japanese : entry?.meanings?.join("; ");
   setGradeZonesEnabled(reviewIndex === null);
+  updateFlashcardScrollbar();
   renderSessionProgress();
   window.JapaneseCardsTutorial?.onPracticeReveal?.(practiceIndex);
 }
@@ -1988,6 +1991,24 @@ function resetFlashcardDrag() {
   window.setTimeout(() => flashcard.classList.remove("is-drag-snap"), 200);
 }
 
+function currentFlashcardScrollArea() {
+  return flashcardScrollAreas[flashcard.classList.contains("is-flipped") ? 1 : 0];
+}
+
+function updateFlashcardScrollbar() {
+  const area = currentFlashcardScrollArea();
+  if (!area) return;
+  const visibleHeight = area.clientHeight;
+  const scrollLimit = area.scrollHeight - visibleHeight;
+  flashcardScrollbar.hidden = visibleHeight === 0 || scrollLimit <= 1;
+  if (flashcardScrollbar.hidden) return;
+  flashcardScrollbar.max = String(scrollLimit);
+  flashcardScrollbar.value = String(area.scrollTop);
+  flashcardScrollbar.setAttribute("aria-controls", area.id);
+  const thumbHeight = Math.min(visibleHeight, Math.max(28, visibleHeight ** 2 / area.scrollHeight));
+  flashcardScrollbar.style.setProperty("--thumb-height", `${Math.round(thumbHeight)}px`);
+}
+
 function startFlashcardDrag(event) {
   if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0) || advancingPractice) return;
   lastPointerType = event.pointerType;
@@ -2000,8 +2021,6 @@ function startFlashcardDrag(event) {
     startY: event.clientY,
     width: rect.width || 320,
     gradeThreshold: flashcardGradeThreshold(rect),
-    allowsVerticalDrag: event.pointerType !== "touch" || !(event.target instanceof Element
-      && event.target.closest(".flashcard-scroll.is-scrollable")),
     axis: null,
     dragging: false,
   };
@@ -2014,7 +2033,7 @@ function moveFlashcardDrag(event) {
   if (!flashcardDrag.axis) {
     if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 8) return;
     if (Math.abs(deltaX) >= Math.abs(deltaY)) flashcardDrag.axis = "horizontal";
-    else if (flashcardDrag.allowsVerticalDrag && reviewIndex === null && practicePhase === "revealed") flashcardDrag.axis = "vertical";
+    else if (reviewIndex === null && practicePhase === "revealed") flashcardDrag.axis = "vertical";
     else return;
     flashcardDrag.dragging = true;
     flashcard.setPointerCapture(event.pointerId);
@@ -2882,10 +2901,11 @@ cardForm.addEventListener("input", () => refreshExampleFields(cardForm));
 englishMeanings.querySelectorAll(".meaning-entry-group").forEach(group => setupExampleFields(group));
 
 flashcard.addEventListener("pointerdown", startFlashcardDrag);
+flashcardScrollbar.addEventListener("input", () => {
+  currentFlashcardScrollArea().scrollTop = Number(flashcardScrollbar.value);
+});
 if (typeof ResizeObserver === "function") {
-  const overflowObserver = new ResizeObserver(() => {
-    flashcardScrollAreas.forEach(area => area.classList.toggle("is-scrollable", area.scrollHeight > area.clientHeight + 1));
-  });
+  const overflowObserver = new ResizeObserver(updateFlashcardScrollbar);
   flashcardScrollAreas.forEach(area => {
     overflowObserver.observe(area);
     overflowObserver.observe(area.firstElementChild);
@@ -2919,14 +2939,6 @@ document.addEventListener("keydown", (event) => {
   if (screens.practice.hidden || practiceMenuFade) return;
   const target = event.target;
   const interactive = target instanceof Element && target.closest("button, input, textarea, select, a, [contenteditable='true']");
-  if (interactive === flashcard && (event.key === "PageUp" || event.key === "PageDown")) {
-    const area = flashcard.querySelector('.flashcard-face[aria-hidden="false"] .flashcard-scroll.is-scrollable');
-    if (area) {
-      event.preventDefault();
-      area.scrollTop += event.key === "PageDown" ? area.clientHeight : -area.clientHeight;
-    }
-    return;
-  }
   if ((event.key === "ArrowUp" || event.key === "ArrowDown") && practicePhase === "revealed"
       && reviewIndex === null && (!interactive || interactive === flashcard)) {
     event.preventDefault();

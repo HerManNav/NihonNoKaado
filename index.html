@@ -109,26 +109,29 @@
               <span class="practice-drop-arrow" aria-hidden="true"></span>
               <span>I got it!</span>
             </button>
-            <button id="flashcard" class="flashcard" type="button" aria-expanded="false" aria-label="Reveal the answer">
-              <span class="flashcard-inner">
-                <span class="flashcard-face flashcard-front" id="flashcard-front" aria-hidden="false">
-                  <span class="flashcard-scroll">
-                    <span class="flashcard-copy">
-                      <span id="prompt-word" class="prompt-word"></span>
-                      <span id="reveal-hint" class="reveal-hint">Tap to reveal translation</span>
+            <div class="practice-card-frame">
+              <button id="flashcard" class="flashcard" type="button" aria-expanded="false" aria-label="Reveal the answer">
+                <span class="flashcard-inner">
+                  <span class="flashcard-face flashcard-front" id="flashcard-front" aria-hidden="false">
+                    <span class="flashcard-scroll" id="flashcard-front-scroll">
+                      <span class="flashcard-copy">
+                        <span id="prompt-word" class="prompt-word"></span>
+                        <span id="reveal-hint" class="reveal-hint">Tap to reveal translation</span>
+                      </span>
+                    </span>
+                  </span>
+                  <span class="flashcard-face flashcard-back" id="flashcard-back" aria-hidden="true">
+                    <span class="flashcard-scroll" id="flashcard-back-scroll">
+                      <span class="flashcard-copy">
+                        <span id="back-prompt-word" class="prompt-word back-prompt-word"></span>
+                        <span id="answer-word" class="answer-word"></span>
+                      </span>
                     </span>
                   </span>
                 </span>
-                <span class="flashcard-face flashcard-back" id="flashcard-back" aria-hidden="true">
-                  <span class="flashcard-scroll">
-                    <span class="flashcard-copy">
-                      <span id="back-prompt-word" class="prompt-word back-prompt-word"></span>
-                      <span id="answer-word" class="answer-word"></span>
-                    </span>
-                  </span>
-                </span>
-              </span>
-            </button>
+              </button>
+              <input id="flashcard-scrollbar" class="flashcard-scrollbar" type="range" min="0" max="0" value="0" aria-label="Scroll card content" aria-orientation="vertical" aria-controls="flashcard-front-scroll" hidden />
+            </div>
             <button id="remember-later-button" class="practice-drop-zone practice-drop-zone-later" type="button" disabled>
               <span>Remind me later</span>
               <span class="practice-drop-arrow" aria-hidden="true"></span>

@@ -293,9 +293,10 @@ test("touch grades both directions and sweeps hidden translations in the results
     assert.equal(await card.evaluate((node, animation) => node.classList.contains(animation), animation), true);
     if (index === 0) {
       const transforms = await card.evaluate(node => node.getAnimations()[0].effect.getKeyframes().map(frame => frame.transform));
-      assert.match(transforms[1], /scale\(0\.5\).*scaleY\(1\.42\)/);
+      assert.match(transforms[1], /rotateY\(0\.56turn\)|rotateY\(201\.6deg\)/);
       assert.match(transforms.at(-1), /rotateY\(1turn\)|rotateY\(360deg\)/);
       assert.match(transforms.at(-1), /scaleY\(1\.55\)/);
+      assert.equal(transforms.some(transform => /\bscale\(/.test(transform)), false);
     } else if (index === 1) {
       const offset = node => new DOMMatrix(getComputedStyle(node).transform).m42;
       assert.equal(await card.evaluate(offset), 120);
@@ -352,25 +353,27 @@ test("touch grades both directions and sweeps hidden translations in the results
   ]);
 });
 
-test("an oversized card scrolls inside a pinned mobile layout and still grades from the frame", { skip: !chromium }, async t => {
+test("the progress rail is pinned and overflowing cards scroll only through the vertical scrollbar", { skip: !chromium }, async t => {
   const saved = {
     ...savedCard,
-    meanings: Array.from({ length: 12 }, (_, index) => `Meaning ${index + 1} of this card`),
-    examples: Array.from({ length: 12 }, () => ({ romaji: "neko wa genki desu", hiragana: "ねこはげんきです", english: "The cat is doing well." })),
+    meanings: Array.from({ length: 2 }, (_, index) => `Meaning ${index + 1} of this card`),
+    examples: Array.from({ length: 2 }, () => ({ romaji: "neko wa genki desu", hiragana: "ねこはげんきです", english: "The cat is doing well." })),
   };
   const page = await session(t, { language: "en", seen: true, saved, mobile: true });
   page.setDefaultTimeout(6000);
   await page.setViewportSize({ width: 390, height: 510 });
   const cdp = await page.context().newCDPSession(page);
   const card = page.locator("#flashcard");
+  const scrollbar = page.locator("#flashcard-scrollbar");
   const progress = page.locator(".progress-line");
   await page.locator("#start-button").tap();
   await card.waitFor({ state: "visible" });
   const lineBefore = await progress.boundingBox();
-  assert.ok(Math.abs(510 - lineBefore.y - 1 - 38) < 3, "The progress rail is about 1 cm above the bottom");
+  assert.ok(Math.abs(510 - lineBefore.y - 1 - 76) < 3, "The progress rail is about 2 cm above the bottom");
+  assert.equal(await scrollbar.isVisible(), false, "The short prompt fits");
   await card.tap({ position: { x: 9, y: 30 } });
-  const scroller = page.locator("#flashcard-back .flashcard-scroll.is-scrollable");
-  await scroller.waitFor({ state: "visible" });
+  const scroller = page.locator("#flashcard-back-scroll");
+  await scrollbar.waitFor({ state: "visible" });
 
   const cardBounds = await card.boundingBox();
   assert.deepEqual(await page.locator("#flashcard-back").boundingBox(), cardBounds, "The visible face fits its frame");
@@ -383,26 +386,35 @@ test("an oversized card scrolls inside a pinned mobile layout and still grades f
   const content = await scroller.boundingBox();
   const x = Math.round(content.x + content.width / 2);
   const y = Math.round(content.y + content.height - 8);
-  await touchTrail(cdp, [0, 40, 75, 110].map(distance => ({ x, y: y - distance })));
-  await page.waitForFunction(() => document.querySelector("#flashcard-back .flashcard-scroll").scrollTop > 0);
+  await touchTrail(cdp, [0, 18, 38].map(distance => ({ x, y: y - distance })));
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, 100);
+  assert.equal(await scroller.evaluate(node => node.scrollTop), 0);
+  assert.equal(await page.evaluate(() => attemptGrades[0]), null);
+
+  await scrollbar.waitFor({ state: "visible" });
+  const bar = await scrollbar.boundingBox();
+  const barX = Math.round(bar.x + bar.width / 2);
+  const barY = Math.round(bar.y + 12);
+  await touchTrail(cdp, [0, 40, 80].map(distance => ({ x: barX, y: barY + distance })));
+  await page.waitForFunction(() => document.querySelector("#flashcard-back-scroll").scrollTop > 0);
+  await scrollbar.press("End");
+  assert.ok(await scroller.evaluate(node => Math.abs(node.scrollHeight - node.clientHeight - node.scrollTop) <= 1));
   assert.equal(await page.evaluate(() => attemptGrades[0]), null);
   assert.deepEqual(await progress.boundingBox(), lineBefore);
 
-  const frameX = Math.round(cardBounds.x + 9);
-  const frameY = Math.round(cardBounds.y + cardBounds.height / 2);
-  await touchTrail(cdp, [0, 40, 80, 120].map(distance => ({ x: frameX, y: frameY - distance })));
+  const gradeY = Math.round(cardBounds.y + cardBounds.height / 2);
+  await touchTrail(cdp, [0, 40, 80, 120].map(distance => ({ x, y: gradeY - distance })));
   await page.waitForFunction(() => attemptGrades[0] === "correct" && practiceIndex === 1);
   assert.equal(await scroller.evaluate(node => node.scrollTop), 0);
 
-  await page.setViewportSize({ width: 390, height: 420 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await card.press("Space");
   await page.waitForFunction(() => practicePhase === "revealed");
-  await card.press("PageDown");
-  assert.ok(await scroller.evaluate(node => node.scrollTop > 0));
-  const smallerLine = await progress.boundingBox();
-  const smallerZone = await page.locator("#remember-later-button").boundingBox();
-  assert.ok(smallerZone.y + smallerZone.height < smallerLine.y);
-  assert.ok(Math.abs(420 - smallerLine.y - 1 - 38) < 3);
+  await scrollbar.waitFor({ state: "hidden" });
+  assert.ok(await scroller.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "The longer answer fits when space is available");
+  const largerLine = await progress.boundingBox();
+  assert.ok(Math.abs(844 - largerLine.y - 1 - 76) < 3);
 });
 
 async function learningSession(page, { touch = false, grades = ["correct", "incorrect", "correct", "incorrect", "correct"], finish = true, direction = "japanese", stopAtFirstFeedback = false, stopAtRest = false, reviewFirstCard = false } = {}) {
