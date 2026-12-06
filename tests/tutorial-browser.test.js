@@ -373,6 +373,7 @@ test("an oversized card scrolls inside a pinned mobile layout and still grades f
   await scroller.waitFor({ state: "visible" });
 
   const cardBounds = await card.boundingBox();
+  assert.deepEqual(await page.locator("#flashcard-back").boundingBox(), cardBounds, "The visible face fits its frame");
   const upper = await page.locator("#correctly-guessed-button").boundingBox();
   const lower = await page.locator("#remember-later-button").boundingBox();
   assert.ok(upper.y >= 0 && upper.y + upper.height < cardBounds.y);
