@@ -63,9 +63,9 @@ function fakeGoogle() {
   const refreshTokens = new Map();
   const calls = [];
 
-  function authorize(account) {
+  function authorize(account, consentRequested) {
     const code = randomUUID();
-    oauthCodes.set(code, account);
+    oauthCodes.set(code, { account, consentRequested });
     return code;
   }
 
@@ -116,9 +116,11 @@ function fakeGoogle() {
         return account ? response(googleToken(account)) : response({ error: "invalid_grant" }, 400);
       }
       const code = form.get("code");
-      const account = oauthCodes.get(code);
-      if (!account || !form.get("code_verifier")) return response({ error: "invalid_grant" }, 400);
+      const authorization = oauthCodes.get(code);
+      if (!authorization || !form.get("code_verifier")) return response({ error: "invalid_grant" }, 400);
       oauthCodes.delete(code);
+      const { account, consentRequested } = authorization;
+      if (!consentRequested && [...refreshTokens.values()].includes(account)) return response(googleToken(account));
       const refresh_token = randomUUID();
       refreshTokens.set(refresh_token, account);
       return response({ ...googleToken(account), refresh_token });
@@ -196,7 +198,7 @@ async function browserInstance(t, browser, { origin, endpoint, google, mobile = 
     await authorizationReady;
     const callback = new URL("/auth/callback", endpoint);
     callback.searchParams.set("state", url.searchParams.get("state"));
-    callback.searchParams.set("code", google.authorize(googleAccount));
+    callback.searchParams.set("code", google.authorize(googleAccount, url.searchParams.get("prompt") === "consent"));
     callback.searchParams.set("scope", grantDrive ? url.searchParams.get("scope") : "openid");
     return route.fulfill({ status: 302, headers: { location: callback.href } });
   });
@@ -462,6 +464,8 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
   await mobileToggle.tap();
   await mobileContinue.tap();
   await waitForSignIn(mobile);
+  assert.equal(mobile.authorizationAttempts.at(-1).searchParams.get("prompt"), "select_account");
+  assert.equal(mobile.authResponses.includes("/auth/callback 303"), false, "A second installation reuses the retained grant without a consent retry");
   await openDeck(desktop);
   await openDeck(mobile);
 
@@ -473,7 +477,8 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
   await addCard(desktop, "kasa", "umbrella");
   await waitForJournalCard(mobile, "kasa");
   await waitForCard(mobile, "kasa", null);
-  await mobile.app.locator("#practice-screen [data-go-home]").click();
+  mobile.page.once("dialog", dialog => dialog.accept());
+  await mobile.app.locator("#flashcard").press("Escape");
   await waitForCard(mobile, "kasa", "umbrella");
   await mobile.app.locator("#add-button").click();
   await editMeaning(mobile, "kasa", "parasol");
@@ -566,6 +571,6 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
   await backToHome(mobile);
   await (await settings(mobile)).uncheck();
   await openDeck(mobile);
-  await openMobileImport(mobile);
+  await mobile.app.locator("#import-action").dispatchEvent("click");
   await mobile.app.getByText("No synced decks. Set up Google Drive sync in Settings.", { exact: true }).waitFor();
 });

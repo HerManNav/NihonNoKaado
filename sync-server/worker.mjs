@@ -88,7 +88,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/auth/callback" && request.method === "GET") {
       const response = await safe(() => route(request, env, url));
-      return response.ok ? response : authPage(false);
+      return response.ok || response.status === 303 ? response : authPage(false);
     }
     const origin = request.headers.get("Origin");
     const allowed = (env.ALLOWED_ORIGINS ?? "").split(",").map((item) => item.trim());
@@ -134,15 +134,24 @@ export class DriveSyncLogin {
   }
 
   async start({ ticket }) {
-    const config = oauthConfig(this.env);
-    const nonce = randomKey();
     const secret = randomKey();
-    const verifier = randomKey();
-    const state = `${ticket}.${nonce}`;
     const expiresAt = Date.now() + LOGIN_LIFETIME;
-    const login = { state, verifier, proof: await digest(secret), sessionId: randomKey(), expiresAt, status: "pending" };
+    const login = {
+      state: `${ticket}.${randomKey()}`,
+      verifier: randomKey(),
+      proof: await digest(secret),
+      sessionId: randomKey(),
+      expiresAt,
+      status: "pending",
+    };
+    const url = await this.authorizationUrl(login);
     await this.storage.setAlarm(expiresAt);
     await this.storage.put("login", login);
+    return json({ ticket, secret, url: url.href, testing: this.env.GOOGLE_OAUTH_TESTING === "true" });
+  }
+
+  async authorizationUrl({ state, verifier }, subject) {
+    const config = oauthConfig(this.env);
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     url.search = new URLSearchParams({
       client_id: config.client_id,
@@ -150,12 +159,29 @@ export class DriveSyncLogin {
       response_type: "code",
       scope: `openid ${DRIVE_SCOPE}`,
       access_type: "offline",
-      prompt: "consent select_account",
+      prompt: subject ? "consent" : "select_account",
       state,
       code_challenge_method: "S256",
       code_challenge: await digest(verifier),
     });
-    return json({ ticket, secret, url: url.href, testing: this.env.GOOGLE_OAUTH_TESTING === "true" });
+    if (subject) url.searchParams.set("login_hint", subject);
+    return url;
+  }
+
+  async requestConsent(login, accountId, subject) {
+    const [ticket] = login.state.split(".");
+    const retry = {
+      ...login,
+      state: `${ticket}.${randomKey()}`,
+      verifier: randomKey(),
+      expectedAccountId: accountId,
+    };
+    const url = await this.authorizationUrl(retry, subject);
+    await this.storage.put("login", retry);
+    return new Response(null, {
+      status: 303,
+      headers: { Location: url.href, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+    });
   }
 
   async callback(params) {
@@ -175,18 +201,25 @@ export class DriveSyncLogin {
       if (token.scope !== undefined && (typeof token.scope !== "string" || !token.scope.split(/\s+/).includes(DRIVE_SCOPE))) {
         throw new HttpError(403, DRIVE_PERMISSION_REQUIRED);
       }
-      if (typeof token.refresh_token !== "string") throw new HttpError(401, "sign_in_required");
       const response = await googleFetch(this.upstream, USERINFO, {
         headers: { Authorization: `Bearer ${token.access_token}` },
       });
       const identity = await response.json();
       if (!response.ok || typeof identity?.sub !== "string" || !identity.sub) throw new HttpError(401, "sign_in_required");
       const accountId = await digest(`google:${identity.sub}`);
-      const credentials = await encryptCredentials(this.env, {
-        refreshToken: token.refresh_token,
-        accessToken: token.access_token,
-        expiresAt: Date.now() + token.expires_in * 1000,
-      });
+      if (login.expectedAccountId && login.expectedAccountId !== accountId) throw new HttpError(401, "sign_in_required");
+      let credentials = null;
+      if (typeof token.refresh_token === "string" && token.refresh_token) {
+        credentials = await encryptCredentials(this.env, {
+          refreshToken: token.refresh_token,
+          accessToken: token.access_token,
+          expiresAt: Date.now() + token.expires_in * 1000,
+        });
+      } else {
+        const grant = await stub(this.env.ACCOUNTS, accountId).fetch(new Request("https://sync.internal/check-grant"));
+        if (grant.status === 401 && !login.expectedAccountId) return await this.requestConsent(login, accountId, identity.sub);
+        if (!grant.ok) throw new HttpError(grant.status, "sign_in_required");
+      }
       await this.storage.put("login", { ...login, status: "ready", verifier: null, credentials, accountId });
       return authPage(true);
     } catch (error) {
@@ -208,6 +241,10 @@ export class DriveSyncLogin {
         method: "POST",
         body: JSON.stringify({ sessionKey, credentials: login.credentials }),
       }));
+      if (response.status === 401) {
+        await this.storage.put("login", { ...login, status: "denied", credentials: null });
+        return json({ status: "denied" });
+      }
       if (!response.ok) return response;
       await this.storage.put("login", { ...login, status: "complete", credentials: null });
     }
@@ -230,6 +267,10 @@ export class DriveSyncAccount {
       const url = new URL(request.url);
       const auth = await this.storage.get(AUTH_KEY);
       if (url.pathname === "/register") return this.register(auth, await readJson(request, MAX_AUTH_BODY_BYTES));
+      if (url.pathname === "/check-grant") {
+        if (!auth) throw new HttpError(401, "sign_in_required");
+        return this.withDrive(auth, () => new Response(null, { status: 204 }), { forceRefresh: true });
+      }
       const sessionKey = request.headers.get("X-Sync-Session");
       if (!auth?.sessions.includes(sessionKey)) throw new HttpError(401, "sign_in_required");
       switch (url.pathname) {
@@ -260,6 +301,8 @@ export class DriveSyncAccount {
   async register(auth, { sessionKey, credentials }) {
     if (auth?.sessions.includes(sessionKey)) return json({ ok: true });
     if ((auth?.sessions.length ?? 0) >= 1000) throw new HttpError(429, "too_many_sessions");
+    credentials ??= auth?.credentials;
+    if (!credentials) throw new HttpError(401, "sign_in_required");
     await this.storage.put(AUTH_KEY, { sessions: [...(auth?.sessions ?? []), sessionKey], credentials });
     return json({ ok: true });
   }
@@ -272,10 +315,10 @@ export class DriveSyncAccount {
     return json({ ok: true });
   }
 
-  async withDrive(auth, work) {
+  async withDrive(auth, work, { forceRefresh = false } = {}) {
     const credentials = await decryptCredentials(this.env, auth.credentials);
     const fresh = credentials.expiresAt > Date.now() + 30_000;
-    if (fresh) {
+    if (fresh && !forceRefresh) {
       try {
         return await work(new DriveFiles(this.storage, this.upstream, credentials.accessToken));
       } catch (error) {

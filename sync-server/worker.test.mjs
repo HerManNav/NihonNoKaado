@@ -19,7 +19,13 @@ function harness() {
   const origin = "https://sync.example.test";
   const files = new Map();
   const notices = [];
-  const faults = { dropUploadResponse: false, expireAccessToken: false, revokeGoogleGrant: false, omitDriveScope: false };
+  const faults = {
+    dropUploadResponse: false,
+    expireAccessToken: false,
+    revokeGoogleGrant: false,
+    omitDriveScope: false,
+    omitRefreshToken: false,
+  };
   let uploads = 0;
   let refreshes = 0;
   let nextId = 0;
@@ -39,7 +45,12 @@ function harness() {
       assert.equal(body.get("code_verifier").length, 43);
       tokenExchanges += 1;
       const sub = body.get("code");
-      return Response.json({ access_token: sub, refresh_token: sub, expires_in: 3600, scope: faults.omitDriveScope ? "openid" : DRIVE_SCOPE });
+      return Response.json({
+        access_token: sub,
+        refresh_token: faults.omitRefreshToken ? undefined : sub,
+        expires_in: 3600,
+        scope: faults.omitDriveScope ? "openid" : DRIVE_SCOPE,
+      });
     }
 
     const sub = request.headers.get("Authorization")?.slice("Bearer ".length);
@@ -160,6 +171,7 @@ test("OAuth requires the original state and private polling proof", async () => 
   assert.equal(pending.testing, true);
   assert.equal(auth.searchParams.get("code_challenge_method"), "S256");
   assert.equal(auth.searchParams.get("access_type"), "offline");
+  assert.equal(auth.searchParams.get("prompt"), "select_account");
   assert.equal(auth.href.includes(pending.secret), false);
   const state = auth.searchParams.get("state");
   const badProof = { ...pending, secret: randomKey() };
@@ -192,6 +204,93 @@ test("Google identity without Drive permission leaves sync off and explains how 
   assert.match(await (await sync.callback(nextState, "owner", `openid ${DRIVE_SCOPE}`)).text(), /Google Drive access required/);
   assert.deepEqual(await (await sync.status(next)).json(), { status: "denied", reason: "drive_permission_required" });
   assert.equal(sync.counts().tokenExchanges, 1);
+});
+
+test("another installation reuses the same account's verified Drive grant without showing consent again", async () => {
+  const sync = harness();
+  const existing = await sync.login("owner");
+  sync.faults.omitRefreshToken = true;
+  const returning = await sync.login("owner");
+  assert.equal(returning.accountId, existing.accountId);
+  assert.notEqual(returning.token, existing.token);
+  assert.equal(sync.counts().refreshes, 1);
+  assert.equal((await sync.api("/decks", { token: existing.token })).status, 200);
+  assert.equal((await sync.api("/decks", { token: returning.token })).status, 200);
+  assert.equal((await sync.api("/check-grant", { token: existing.token })).status, 404);
+  const identityOnly = await sync.start();
+  const state = new URL(identityOnly.url).searchParams.get("state");
+  assert.match(await (await sync.callback(state, "owner", "openid")).text(), /Google Drive access required/);
+  assert.deepEqual(await (await sync.status(identityOnly)).json(), { status: "denied", reason: "drive_permission_required" });
+  assert.equal(sync.counts().refreshes, 1, "A sign-in without Drive scope cannot reuse the grant");
+});
+
+test("an account without a retained refresh grant gets one consent retry in the same sign-in", async () => {
+  const sync = harness();
+  const existing = await sync.login("owner");
+  await sync.login("other");
+  await sync.api("/logout", { method: "POST", token: existing.token });
+  sync.faults.omitRefreshToken = true;
+  const pending = await sync.start();
+  const firstUrl = new URL(pending.url);
+  const response = await sync.callback(firstUrl.searchParams.get("state"), "owner");
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
+  const retryUrl = new URL(response.headers.get("Location"));
+  assert.equal(retryUrl.origin, "https://accounts.google.com");
+  assert.equal(retryUrl.searchParams.get("prompt"), "consent");
+  assert.equal(retryUrl.searchParams.get("login_hint"), "owner");
+  assert.notEqual(retryUrl.searchParams.get("code_challenge"), firstUrl.searchParams.get("code_challenge"));
+  const retryState = retryUrl.searchParams.get("state");
+  assert.notEqual(retryState, firstUrl.searchParams.get("state"));
+  assert.equal(retryState.split(".")[0], pending.ticket);
+  assert.equal(sync.counts().refreshes, 0, "The other account's stored grant is never used");
+  assert.match(await (await sync.callback(firstUrl.searchParams.get("state"), "owner")).text(), /did not complete/);
+  assert.deepEqual(await (await sync.status(pending)).json(), { status: "pending", testing: true });
+  sync.faults.omitRefreshToken = false;
+  assert.match(await (await sync.callback(retryState, "owner")).text(), /sign-in complete/);
+  const restored = await (await sync.status(pending)).json();
+  assert.equal(restored.status, "complete");
+  assert.equal(restored.accountId, existing.accountId);
+  assert.equal((await sync.api("/decks", { token: restored.token })).status, 200);
+});
+
+test("a revoked grant requests consent and the retry stays bound to the selected account", async () => {
+  const sync = harness();
+  await sync.login("owner");
+  sync.faults.omitRefreshToken = true;
+  sync.faults.revokeGoogleGrant = true;
+  const pending = await sync.start();
+  const response = await sync.callback(new URL(pending.url).searchParams.get("state"), "owner");
+  assert.equal(response.status, 303);
+  const state = new URL(response.headers.get("Location")).searchParams.get("state");
+  assert.equal(sync.counts().refreshes, 1);
+  sync.faults.omitRefreshToken = false;
+  assert.match(await (await sync.callback(state, "other")).text(), /sign-in did not complete/);
+  assert.deepEqual(await (await sync.status(pending)).json(), { status: "denied" });
+});
+
+test("a consent attempt without an offline grant ends the login instead of prompting again", async () => {
+  const sync = harness();
+  sync.faults.omitRefreshToken = true;
+  const pending = await sync.start();
+  const response = await sync.callback(new URL(pending.url).searchParams.get("state"), "owner");
+  assert.equal(response.status, 303);
+  const state = new URL(response.headers.get("Location")).searchParams.get("state");
+  const retry = await sync.callback(state, "owner");
+  assert.equal(retry.headers.has("Location"), false);
+  assert.match(await retry.text(), /sign-in did not complete/);
+  assert.deepEqual(await (await sync.status(pending)).json(), { status: "denied" });
+});
+
+test("sign-in cannot reuse a grant removed before the new installation claims its session", async () => {
+  const sync = harness();
+  const existing = await sync.login("owner");
+  sync.faults.omitRefreshToken = true;
+  const pending = await sync.start();
+  const response = await sync.callback(new URL(pending.url).searchParams.get("state"), "owner");
+  assert.match(await response.text(), /sign-in complete/);
+  await sync.api("/logout", { method: "POST", token: existing.token });
+  assert.deepEqual(await (await sync.status(pending)).json(), { status: "denied" });
 });
 
 test("Drive paths are account isolated and logout revokes only the calling installation", async () => {
