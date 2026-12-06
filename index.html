@@ -286,13 +286,22 @@
       </section>
       <section id="about-screen" class="screen deck-screen" aria-labelledby="about-title" hidden>
         <header class="screen-header"><button class="text-button" data-go-settings type="button">← Back</button></header>
-        <div id="about-content" class="deck-list-content about-content"><h1 id="about-title">About</h1>
-          <h2>Default decks</h2>
-          <p class="default-decks-source">All sets use the same Japanese news frequency ranking, filtered to unique romaji words with a sense-matched example.</p>
-          <p class="default-decks-source">Meanings and example sentences come from the <a href="https://www.tkgje.jp/" target="_blank" rel="noreferrer">TKG Japanese-English Learner’s Dictionary</a>. Its entries include sense-tagged examples and are reviewed as part of the project. TKG data is public domain (CC0).</p>
-          <p class="default-decks-source">The frequency ranking comes from <a href="https://noosflashcards.com/resources/frequency-lists/japanese" target="_blank" rel="noreferrer">Noos’s Japanese list</a>, based on Leipzig Corpora Collection news counts. The list is CC BY-SA 4.0.</p>
-          <h2>Romaji meanings</h2>
-          <p class="subtle-text">Romaji meanings use <a href="https://www.edrdg.org/" target="_blank" rel="noreferrer">JMdict</a> by James William Breen and EDRDG. Ranking uses <a href="https://github.com/hermitdave/FrequencyWords" target="_blank" rel="noreferrer">FrequencyWords</a>. Data is <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.</p>
+        <div id="about-content" class="deck-list-content about-content">
+          <h1 id="about-title">About JapanCards</h1>
+          <p>Study Japanese vocabulary with flashcards. Start with a default deck, or create or import your own.</p>
+          <p>Optional Google Drive sync lets you study with the same deck on the web and Android.</p>
+          <section aria-labelledby="about-legal-title">
+            <h2 id="about-legal-title">Legal</h2>
+            <div class="settings-options">
+              <a class="settings-option" href="https://nihonnokaado.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy <span aria-hidden="true">↗</span></a>
+              <a class="settings-option" href="https://nihonnokaado.com/terms" target="_blank" rel="noopener noreferrer">Terms of Service <span aria-hidden="true">↗</span></a>
+            </div>
+          </section>
+          <section aria-labelledby="about-sources-title">
+            <h2 id="about-sources-title">Sources and licenses</h2>
+            <p>Default deck meanings and examples come from the <a href="https://www.tkgje.jp/" target="_blank" rel="noreferrer">TKG Japanese-English Learner’s Dictionary</a> (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noreferrer">CC0 1.0</a>). The decks follow <a href="https://noosflashcards.com/resources/frequency-lists/japanese" target="_blank" rel="noreferrer">Noos’s Japanese frequency list</a>, based on Leipzig Corpora Collection news counts (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>).</p>
+            <p class="subtle-text">Romaji meanings use <a href="https://www.edrdg.org/" target="_blank" rel="noreferrer">JMdict</a> by James William Breen and EDRDG. The lookup uses <a href="https://github.com/hermitdave/FrequencyWords" target="_blank" rel="noreferrer">FrequencyWords</a> to help rank results. Both sources are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.</p>
+          </section>
         </div>
       </section>
       <section id="export-screen" class="screen clear-screen" aria-labelledby="export-title" hidden>
@@ -324,7 +333,7 @@
       <div><strong>Successfully exported</strong><p id="export-toast-message"></p></div>
     </div>
     <div id="word-translation-popup" class="word-translation-popup" role="status" aria-live="polite" hidden></div>
-    <dialog id="overwrite-dialog" class="overwrite-dialog" aria-labelledby="overwrite-title" aria-describedby="overwrite-description">
+    <dialog id="overwrite-dialog" class="confirmation-dialog" aria-labelledby="overwrite-title" aria-describedby="overwrite-description">
       <form method="dialog">
         <h2 id="overwrite-title">Overwrite existing card?</h2>
         <p id="overwrite-description">This word already exists in your deck. Replace its meanings and examples with this card?</p>
@@ -332,6 +341,16 @@
         <div class="form-actions">
           <button class="secondary-button" value="cancel" autofocus>Cancel</button>
           <button class="primary-button" value="overwrite">Overwrite</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="drive-trash-dialog" class="confirmation-dialog" aria-labelledby="drive-trash-title" aria-describedby="drive-trash-description">
+      <form method="dialog">
+        <h2 id="drive-trash-title">Move this deck to Google Drive Trash?</h2>
+        <p id="drive-trash-description">Any copy already loaded on a device will stay there.</p>
+        <div class="form-actions">
+          <button class="secondary-button" value="cancel" autofocus>Cancel</button>
+          <button class="danger-button" value="trash">Move to Trash</button>
         </div>
       </form>
     </dialog>

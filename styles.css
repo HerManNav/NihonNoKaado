@@ -306,11 +306,15 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 #deck-screen { padding-top: 16px; }
 #deck-screen > .screen-header { position: sticky; top: 0; z-index: 5; flex-shrink: 0; padding: 12px 0; background: #f7f6f2; box-shadow: 0 1px 0 #e3e2d9; }
 .deck-list-content { display: flex; flex: 1; flex-direction: column; width: min(100%, 700px); min-height: 0; margin: 0 auto; padding-top: 24px; }
-.deck-list-content h1 { font-size: clamp(28px, 5vw, 36px); }
+.deck-list-content h1, .drive-decks h2 { font-size: clamp(28px, 5vw, 36px); }
 .default-decks-description { color: #65675f; line-height: 1.55; margin: 12px 0 0; }
 .default-decks-source { color: #77796f; line-height: 1.5; margin: 16px 0 0; }
-.about-content p { color: #77796f; font-size: 15px; line-height: 1.55; margin: 16px 0 0; }
+.about-content section { margin-top: 24px; }
+.about-content h2 { font-size: 1.125rem; margin: 0; }
+.about-content p { color: #65675f; font-size: 15px; line-height: 1.55; margin: 12px 0 0; }
 .about-content p a { color: #485143; font-weight: 650; text-underline-offset: 2px; }
+.about-content .settings-options { margin-top: 12px; }
+.about-content .settings-option { padding: 14px 16px; text-decoration: none; }
 .native-app .web-shortcut-hint { display: none; }
 .native-app .deck-entry-hints { display: none; }
 .default-decks-source a { color: #485143; font-weight: 650; text-underline-offset: 2px; }
@@ -394,12 +398,13 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .add-deck-search h2 { font-size: 20px; }
 .add-deck-matches { max-height: 360px; overflow-y: auto; margin-top: 14px; }
 .add-deck-match { padding: 12px; margin-bottom: 8px; border: 1px solid #e3e2d9; border-radius: 13px; background: #fff; }
-.overwrite-dialog { width: min(calc(100% - 32px), 430px); max-height: calc(100% - 32px); padding: 28px; border: 1px solid #deded5; border-radius: 20px; background: #fbfcf9; color: #30392f; box-shadow: 0 20px 70px #20211f40; }
-.overwrite-dialog::backdrop { background: #202a2466; backdrop-filter: blur(3px); }
-.overwrite-dialog h2 { margin: 0 0 14px; font-size: 26px; }
-.overwrite-dialog p { line-height: 1.5; }
+.confirmation-dialog { width: min(calc(100% - 32px), 430px); max-height: calc(100% - 32px); padding: 28px; border: 1px solid #deded5; border-radius: 20px; background: #fbfcf9; color: #30392f; box-shadow: 0 20px 70px #20211f40; }
+.confirmation-dialog::backdrop { background: #202a2466; backdrop-filter: blur(3px); }
+.confirmation-dialog h2 { margin: 0 0 14px; font-size: 26px; }
+.confirmation-dialog p { line-height: 1.5; }
 .overwrite-word { padding: 12px; border-radius: 10px; background: #edf1e8; font-weight: 650; overflow-wrap: anywhere; }
-.overwrite-dialog .form-actions { margin-top: 22px; }
+.confirmation-dialog .form-actions { margin-top: 22px; }
+.confirmation-dialog .danger-button { flex: 1; width: auto; }
 .card-form .eyebrow { margin-bottom: 12px; }
 .card-form h1 { font-size: 34px; margin-bottom: 32px; }
 .card-form input { margin-bottom: 22px; }
@@ -436,7 +441,7 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .settings-option:hover { background: #f0f2eb; }
 .settings-sync { display: grid; gap: 12px; padding: 18px 20px; border: 1px solid #dedfd5; border-radius: 12px; background: #fff; }
 .settings-sync h2, .settings-sync p { margin: 0; }
-.settings-sync h2, .drive-decks h2 { font-size: 1rem; }
+.settings-sync h2 { font-size: 1rem; }
 .settings-sync-toggle { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; cursor: pointer; }
 .settings-sync-toggle input {
   position: absolute; inset-inline-end: 0; inset-block-start: 50%; transform: translateY(-50%);

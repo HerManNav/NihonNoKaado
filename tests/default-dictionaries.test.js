@@ -100,14 +100,17 @@ test("import opens default decks and selection opens confirmation", () => {
 
 test("cancel and Escape return to the list without loading the selected deck", () => {
   assert.match(app, /function cancelDefaultDeckLoad\(\) \{\s*if \(defaultDeckLoadInProgress\) return;[\s\S]*?pendingDefaultDeck = null;[\s\S]*?showScreen\("defaults", \(\) => trigger\?\.focus\(\)\)/);
-  assert.match(app, /if \(event\.key !== "Escape"\) return;\s*if \(!screens\.defaultConfirm\.hidden\) \{\s*cancelDefaultDeckLoad\(\);\s*return;/);
+  assert.match(app, /if \(event\.key !== "Escape" \|\| driveTrashDialog\?\.open\) return;\s*if \(!screens\.defaultConfirm\.hidden\) \{\s*cancelDefaultDeckLoad\(\);\s*return;/);
 });
 
-test("source attributions appear in About", () => {
+test("About links to the public legal pages and credits both data sources", () => {
   const about = html.slice(html.indexOf('id="about-screen"'), html.indexOf('id="export-screen"'));
+  assert.match(about, /href="https:\/\/nihonnokaado\.com\/privacy"[^>]+>Privacy Policy/);
+  assert.match(about, /href="https:\/\/nihonnokaado\.com\/terms"[^>]+>Terms of Service/);
   assert.ok(about.includes('https://www.tkgje.jp/'));
   assert.ok(about.includes('https://noosflashcards.com/resources/frequency-lists/japanese'));
-  assert.ok(about.includes('Romaji meanings use'));
+  assert.ok(about.includes('https://www.edrdg.org/'));
+  assert.ok(about.includes('https://github.com/hermitdave/FrequencyWords'));
 });
 
 test("retry button stays compact and neutral in the deck list", () => {

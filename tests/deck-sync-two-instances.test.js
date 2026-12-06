@@ -325,6 +325,9 @@ async function openMobileImport(instance) {
 
 async function loadDriveDeck(instance, id) {
   await openMobileImport(instance);
+  const [defaultHeadingSize, driveHeadingSize] = await instance.app.evaluate(() =>
+    ["#default-decks-title", "#drive-decks-title"].map(selector => getComputedStyle(document.querySelector(selector)).fontSize));
+  assert.equal(driveHeadingSize, defaultHeadingSize, "The Import headings share the same font size");
   const option = instance.app.locator(`#drive-deck-options button[data-deck-id="${id}"]`);
   await option.getByText("2 cards", { exact: true }).waitFor();
   assert.match(await option.innerText(), /Last updated/);
@@ -467,6 +470,15 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
   assert.equal(mobile.authorizationAttempts.at(-1).searchParams.get("prompt"), "select_account");
   assert.equal(mobile.authResponses.includes("/auth/callback 303"), false, "A second installation reuses the retained grant without a consent retry");
   await openDeck(desktop);
+  await desktop.app.locator("#import-action").dispatchEvent("click");
+  await desktop.app.getByRole("button", { name: "Move this deck to Google Drive Trash", exact: true }).click();
+  const desktopTrashDialog = desktop.app.getByRole("dialog", { name: "Move this deck to Google Drive Trash?" });
+  const desktopCancel = desktopTrashDialog.getByRole("button", { name: "Cancel", exact: true });
+  assert.equal(await desktopCancel.evaluate(button => button === document.activeElement), true, "Cancel receives initial focus");
+  await desktopCancel.press("Escape");
+  await desktopTrashDialog.waitFor({ state: "hidden" });
+  await desktop.app.locator(`#drive-deck-options button[data-deck-id="${deckId}"]`).waitFor();
+  await desktop.app.locator("#default-decks-back-button").click();
   await openDeck(mobile);
 
   await loadDriveDeck(mobile, deckId);
@@ -553,11 +565,18 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
 
   const driveOption = mobile.app.locator(`#drive-deck-options button[data-deck-id="${deckId}"]`);
   const trashButton = mobile.app.getByRole("button", { name: "Move this deck to Google Drive Trash" });
-  mobile.page.once("dialog", dialog => dialog.dismiss());
+  const mobileTrashDialog = mobile.app.getByRole("dialog", { name: "Move this deck to Google Drive Trash?" });
   await trashButton.tap();
+  await mobileTrashDialog.getByRole("button", { name: "Cancel", exact: true }).tap();
+  await mobileTrashDialog.waitFor({ state: "hidden" });
   assert.equal(await driveOption.isVisible(), true, "Cancel keeps the Drive deck listed");
-  mobile.page.once("dialog", dialog => dialog.accept());
   await trashButton.tap();
+  await mobileTrashDialog.waitFor();
+  assert.equal(await mobile.app.evaluate(() => window.JapaneseCardsHandleBack()), true, "Android Back dismisses the confirmation");
+  await mobileTrashDialog.waitFor({ state: "hidden" });
+  assert.equal(await driveOption.isVisible(), true, "Android Back keeps the Drive deck listed");
+  await trashButton.tap();
+  await mobileTrashDialog.getByRole("button", { name: "Move to Trash", exact: true }).tap();
   await driveOption.waitFor({ state: "detached" });
   await mobile.app.getByText("No decks in Google Drive yet.", { exact: true }).waitFor();
   const removedDeck = [...google.files.values()].find(file => file.account === "another-test-account" && file.content?.deckId === deckId);

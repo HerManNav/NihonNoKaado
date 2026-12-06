@@ -4,6 +4,7 @@
 - In the first response of every new chat, state clearly whether Caveman is active. Say `Caveman: active.` after reading the skill. If the skill file is unavailable, say `Caveman: inactive — <reason>` and explain briefly.
 - At the start of every new chat, discover Serena's tools and call `initial_instructions` once to verify the connection and active project. If needed, activate this checkout before reporting success. Reuse these instructions and the returned session ID throughout the session.
 - Report Serena's status alongside Caveman after the startup checks: `Serena: connected.` only after a successful tool call and confirmation that this checkout is active; otherwise say `Serena: disconnected — <reason>`. If tools are absent, state that they are unavailable in this chat. Installed files or an enabled configuration alone do not prove connection. Continue with bounded local searches when disconnected.
+- Use JapanCards-styled in-app dialogs for new or updated confirmations on web and Android. Give each dialog an explicit confirmation and a safe cancel action, and support Escape and Android Back.
 
 ## Efficient project work
 

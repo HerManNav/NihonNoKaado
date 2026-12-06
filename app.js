@@ -37,6 +37,7 @@ const backToLearningButton = document.querySelector("#back-to-learning-button");
 const addFeedback = document.querySelector("#add-feedback");
 const enterHint = document.querySelector("#enter-hint");
 const overwriteDialog = document.querySelector("#overwrite-dialog");
+const driveTrashDialog = document.querySelector("#drive-trash-dialog");
 let pendingOverwrite = null;
 
 function normalizeDeckWord(value) {
@@ -1091,6 +1092,7 @@ window.JapaneseCardsHandleBack = function handleSystemBack() {
   const tutorial = window.JapaneseCardsTutorial;
   if (tutorial?.active && screens.practice.hidden) { tutorial.skip(); return true; }
   if (overwriteDialog.open) { overwriteDialog.close("cancel"); return true; }
+  if (driveTrashDialog?.open) { driveTrashDialog.close("cancel"); return true; }
   const language = window.JapaneseCardsLanguageNavigation;
   if (language?.isSelectorVisible()) return language.backFromSelector();
   if (!wordTranslationPopup.hidden) {
@@ -2386,6 +2388,15 @@ async function openDefaultDecks() {
   }
 }
 
+function confirmDriveDeckTrash() {
+  if (driveTrashDialog.open) return Promise.resolve(false);
+  driveTrashDialog.returnValue = "cancel";
+  driveTrashDialog.showModal();
+  return new Promise(resolve => {
+    driveTrashDialog.addEventListener("close", () => resolve(driveTrashDialog.returnValue === "trash"), { once: true });
+  });
+}
+
 async function refreshDriveDecks() {
   const request = ++driveDeckListRequest;
   const section = document.querySelector("#drive-decks");
@@ -2435,7 +2446,7 @@ async function refreshDriveDecks() {
       remove.title = "Move this deck to Google Drive Trash";
       remove.append(document.querySelector("#drive-deck-trash-icon").content.cloneNode(true));
       remove.addEventListener("click", async () => {
-        if (!window.confirm("Move this deck to Google Drive Trash? Any copy already loaded on a device will stay there.")) return;
+        if (!await confirmDriveDeckTrash()) return;
         option.disabled = remove.disabled = true;
         try {
           await deckSync?.trashDeck(deck.deckId);
@@ -2697,7 +2708,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
+  if (event.key !== "Escape" || driveTrashDialog?.open) return;
   if (!screens.defaultConfirm.hidden) {
     cancelDefaultDeckLoad();
     return;
