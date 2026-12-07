@@ -73,7 +73,7 @@
     };
   }
 
-  function create({ endpoint, storageNamespace = "", core, active, canApply, apply, status, changed }) {
+  function create({ endpoint, storageNamespace = "", core, active, canApply, canRestore, apply, restore, status, changed }) {
     const url = endpointUrl(endpoint);
     if (!url || !core) return null;
     const { snapshot, identifyCards, recordChanges, merge, materialize, validate } = core;
@@ -174,8 +174,9 @@
       };
     }
 
-    function capture(current, { before, loaded = false } = {}) {
+    function capture(current, { before, loaded = false, trackLoad = loaded } = {}) {
       const account = preferences.session?.accountId;
+      const loadedAt = trackLoad && account && current.available !== false ? Date.now() : undefined;
       const update = enqueue(database => updateJournal(database, current.deckId, (saved) => {
         const record = claimDeck(saved, current, account);
         const stage = record?.stagedLoad;
@@ -189,10 +190,12 @@
           deck = recordChanges(deck, oldCards, current.cards, actor);
         }
         const name = current.name || (useStage && stage.name) || record?.name;
-        const modified = deck !== record?.deck || name !== record?.name || (account && record?.owner !== account);
+        const latestLoad = loadedAt === undefined ? record?.loadedAt : Math.max(loadedAt, record?.loadedAt || 0);
+        const modified = deck !== record?.deck || name !== record?.name || latestLoad !== record?.loadedAt
+          || (account && record?.owner !== account);
         if (!modified && !useStage && !record?.applying && sameCards(record?.local, current.cards)) return record;
         return {
-          ...record, deckId: current.deckId, deck, name, local: current.cards, applying: undefined,
+          ...record, deckId: current.deckId, deck, name, loadedAt: latestLoad, local: current.cards, applying: undefined,
           owner: account || record?.owner, stagedLoad: useStage || loaded ? undefined : stage,
           revision: (record?.revision || 0) + Number(modified),
           pendingAccount: modified && account && current.available !== false ? account : record?.pendingAccount,
@@ -263,12 +266,40 @@
 
     const deckPath = deckId => `/deck?deckId=${encodeURIComponent(deckId)}`;
 
+    async function restoreSignInDeck(epoch, token) {
+      if (!canRestore()) return false;
+      const starting = active();
+      const isCurrent = () => {
+        const current = active();
+        return live() && epoch === generation && canRestore()
+          && current.deckId === starting.deckId && current.cards === starting.cards;
+      };
+      const options = { token, parent: connection.signal };
+      const catalog = await request(`/decks?excludeLoadActor=${encodeURIComponent(actor)}`, options);
+      if (!Array.isArray(catalog?.decks)) throw new Error("Invalid Drive deck list");
+      if (!isCurrent()) return false;
+      const modifiedAt = deck => Date.parse(deck.updatedAt) || 0;
+      const loadedAt = deck => Number.isSafeInteger(deck.loadedAt) && deck.loadedAt > 0 ? deck.loadedAt : 0;
+      const [recent] = catalog.decks.filter(deck => typeof deck?.deckId === "string" && deck.deckId)
+        .sort((left, right) => loadedAt(right) - loadedAt(left) || modifiedAt(right) - modifiedAt(left));
+      if (recent && recent.deckId !== starting.deckId) {
+        const result = await request(deckPath(recent.deckId), options);
+        if (!isCurrent()) return false;
+        if (!validate(result?.deck) || result.deck.deckId !== recent.deckId) throw new Error("Invalid recent Drive deck");
+        if (!await restore(result, isCurrent) || !live() || epoch !== generation) return false;
+      }
+      savePreferences({ ...preferences, restoreDeck: undefined });
+      return true;
+    }
+
     async function exchangeDeck(sent, token, account, parent) {
       if (sent.receivedAccount === account && sent.pendingAccount !== account) {
         try { return await request(deckPath(sent.deckId), { token, parent }); }
         catch (error) { if (error.status !== 404) throw error; }
       }
-      return request("/sync", { token, parent, body: { deck: sent.deck, name: sent.name } });
+      return request("/sync", { token, parent, body: {
+        deck: sent.deck, name: sent.name, loadedAt: sent.loadedAt, loadActor: sent.loadedAt === undefined ? undefined : actor,
+      } });
     }
 
     async function exchange() {
@@ -277,6 +308,7 @@
       const { token, accountId } = preferences.session;
       const epoch = generation;
       try {
+        if (preferences.restoreDeck && !await restoreSignInDeck(epoch, token)) return;
         await captureActive();
         const pending = await enqueue(database => readJournal(database, store => store.index("pendingAccount").getAllKeys(accountId)));
         const ids = new Set([...requested, ...(pending || [])]);
@@ -332,7 +364,9 @@
         }
       } finally {
         working = false;
-        if (requested.size) wake(null, epoch === generation ? 1_000 : 0);
+        if (requested.size && (!preferences.restoreDeck || (!needsRetry && canRestore()))) {
+          wake(null, epoch === generation ? 1_000 : 0);
+        }
       }
     }
 
@@ -371,7 +405,7 @@
     function expireSession() {
       disconnect();
       message = "Google Drive session expired. Turn sync on to sign in again.";
-      savePreferences({ ...preferences, enabled: false, pending: undefined, session: undefined });
+      savePreferences({ ...preferences, enabled: false, pending: undefined, session: undefined, restoreDeck: undefined });
       changed();
     }
 
@@ -398,7 +432,8 @@
         if (preferences.pending !== pending || stopped) return;
         if (result.status === "complete" && typeof result.token === "string" && typeof result.accountId === "string") {
           message = "Connecting to Google Drive…";
-          savePreferences({ ...preferences, pending: undefined, session: { token: result.token, accountId: result.accountId } });
+          savePreferences({ ...preferences, pending: undefined, restoreDeck: true,
+            session: { token: result.token, accountId: result.accountId } });
           changed();
           connect();
           wake(undefined, 0);
@@ -487,7 +522,7 @@
       message = "Logged out of Google Drive.";
       try {
         savePreferences({
-          ...preferences, enabled: false, pending: undefined, session: undefined,
+          ...preferences, enabled: false, pending: undefined, session: undefined, restoreDeck: undefined,
           revocations: token ? [...(preferences.revocations || []), token] : preferences.revocations,
         });
       } catch { storageError = true; publish(); return; }
@@ -526,7 +561,7 @@
       root.addEventListener("focus", refresh, { signal: handlers.signal });
       root.document.addEventListener("visibilitychange", refresh, { signal: handlers.signal });
       interval = root.setInterval(() => {
-        if (socket?.readyState !== 1 || needsRetry || preferences.revocations?.length) refresh();
+        if (socket?.readyState !== 1 || needsRetry || preferences.restoreDeck || preferences.revocations?.length) refresh();
         else void applyLatest().catch(() => {});
       }, POLL_INTERVAL);
     }
@@ -538,9 +573,18 @@
       listDecks: () => authenticated("/decks"),
       getDeck: deckId => authenticated(deckPath(deckId)),
       trashDeck: deckId => authenticated(deckPath(deckId), "DELETE"),
-      pausedViewEnded: () => { void applyLatest().catch(() => {}); },
+      pausedViewEnded: () => {
+        if (preferences.restoreDeck) wake(undefined, 0);
+        else void applyLatest().catch(() => {});
+      },
       record(current, options) {
         void capture(current, options).then(() => wake(current.deckId), () => {});
+      },
+      recordUse() {
+        const current = active();
+        if (preferences.session && current.available !== false && current.storageCurrent !== false) {
+          void capture(current, { trackLoad: true }).then(() => wake(current.deckId), () => {});
+        }
       },
       beforeSwitch: captureActive,
       stageLoad,

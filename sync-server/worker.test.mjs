@@ -120,6 +120,7 @@ function harness() {
     return {
       storage: {
         get: async (key) => structuredClone(data.get(key)),
+        list: async ({ prefix }) => new Map([...data].filter(([key]) => key.startsWith(prefix))),
         put: async (key, value) => data.set(key, structuredClone(value)),
         delete: async (key) => data.delete(key),
         setAlarm: async () => {},
@@ -182,7 +183,7 @@ test("OAuth requires the original state and private polling proof", async () => 
   assert.deepEqual(await (await sync.status(pending)).json(), { status: "pending", testing: true });
   const successPage = await (await sync.callback(state, "owner")).text();
   assert.match(successPage, /sign-in complete/);
-  assert.match(successPage, /View deck → Deck tools → Import deck and select it under Google Drive decks/);
+  assert.match(successPage, /Return to JapanCards to sync your deck/);
   assert.equal((await sync.status(badProof)).status, 401);
   const result = await (await sync.status(pending)).json();
   assert.equal(result.status, "complete");
@@ -310,6 +311,29 @@ test("Drive paths are account isolated and logout revokes only the calling insta
   assert.equal((await sync.api("/logout", { method: "POST", token: first.token })).status, 200);
   assert.equal((await sync.api(path, { token: first.token })).status, 401);
   assert.equal((await sync.api(path, { token: second.token })).status, 200);
+});
+
+test("the Drive catalog remembers the latest deck use from another installation without rewriting deck contents", async () => {
+  const sync = harness();
+  const [first, second, unrelated] = await Promise.all([sync.login("owner"), sync.login("owner"), sync.login("other")]);
+  const source = deck("neko");
+  const upload = (token, loadedAt, loadActor) => sync.api("/sync", { method: "POST", token, body: { deck: source, loadedAt, loadActor } });
+  const latest = Date.now() - 1_000;
+  assert.equal((await upload(first.token, latest)).status, 200);
+  const initialUploads = sync.counts().uploads;
+  assert.equal((await upload(second.token, latest + 100, "second-device")).status, 200);
+  assert.equal((await upload(first.token, latest + 200, "first-device")).status, 200);
+  assert.equal((await upload(first.token, latest + 50, "first-device")).status, 200);
+  assert.equal((await upload(first.token, latest + 25, "third-device")).status, 200);
+  assert.equal((await upload(first.token)).status, 200);
+  assert.equal(sync.counts().uploads, initialUploads);
+  const { decks } = await (await sync.api("/decks", { token: second.token })).json();
+  assert.equal(decks[0].loadedAt, latest + 200, "Out-of-order retries and ordinary syncs preserve the latest load");
+  const otherDecks = await (await sync.api("/decks?excludeLoadActor=first-device", { token: first.token })).json();
+  assert.equal(otherDecks.decks[0].loadedAt, latest + 100);
+  const fromFirst = await (await sync.api("/decks?excludeLoadActor=second-device", { token: second.token })).json();
+  assert.equal(fromFirst.decks[0].loadedAt, latest + 200);
+  assert.deepEqual(await (await sync.api("/decks", { token: unrelated.token })).json(), { decks: [] });
 });
 
 test("Drive trash is account scoped, repeatable, and blocks stale sync until restored", async () => {

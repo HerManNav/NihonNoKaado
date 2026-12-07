@@ -10,6 +10,7 @@ const LOGIN_LIFETIME = 10 * 60 * 1000;
 const MAX_AUTH_BODY_BYTES = 4096;
 const USERINFO = "https://openidconnect.googleapis.com/v1/userinfo";
 const AUTH_KEY = "auth";
+const DECK_LOAD_PREFIX = "deck-load:";
 const DRIVE_PERMISSION_REQUIRED = "drive_permission_required";
 const ACCOUNT_ROUTES = new Map([
   ["/sync", "POST"], ["/events", "GET"], ["/decks", "GET"], ["/deck", "GET"], ["/logout", "POST"],
@@ -19,10 +20,19 @@ function isDeckId(value) {
   return typeof value === "string" && value.length > 0 && value.length <= 200;
 }
 
+function validLoadActor(value) {
+  return typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value) ? value : null;
+}
+
+function deckLoads(saved) {
+  if (Array.isArray(saved)) return saved;
+  return Number.isSafeInteger(saved) && saved > 0 ? [{ actor: null, loadedAt: saved }] : [];
+}
+
 function authPage(success, reason) {
   let title = success ? "Google sign-in complete" : "Google sign-in did not complete";
   let message = success
-    ? "Return to JapanCards. To load a synced deck, open View deck → Deck tools → Import deck and select it under Google Drive decks."
+    ? "Return to JapanCards to sync your deck. Other synced decks are available under View deck → Deck tools → Import deck."
     : "Return to JapanCards to try again.";
   if (reason === DRIVE_PERMISSION_REQUIRED) {
     title = "Google Drive access required";
@@ -276,7 +286,16 @@ export class DriveSyncAccount {
       switch (url.pathname) {
         case "/logout": return this.logout(auth, sessionKey);
         case "/events": return this.subscribe(sessionKey);
-        case "/decks": return this.withDrive(auth, async (drive) => json({ decks: await drive.listDecks() }));
+        case "/decks": return this.withDrive(auth, async (drive) => {
+          const decks = await drive.listDecks();
+          const loads = await this.storage.list({ prefix: DECK_LOAD_PREFIX });
+          const exclude = validLoadActor(url.searchParams.get("excludeLoadActor"));
+          return json({ decks: decks.map(deck => {
+            const loadedAt = deckLoads(loads.get(DECK_LOAD_PREFIX + deck.deckId))
+              .find(load => exclude === null || load.actor !== exclude)?.loadedAt;
+            return loadedAt === undefined ? deck : { ...deck, loadedAt };
+          }) });
+        });
         case "/deck": {
           const deckId = url.searchParams.get("deckId");
           if (!isDeckId(deckId)) throw new HttpError(400, "invalid_deck");
@@ -291,7 +310,21 @@ export class DriveSyncAccount {
         case "/sync": {
           const body = await readJson(request);
           if (!isDeckId(body?.deck?.deckId) || !DeckSyncCore.validate(body.deck)) throw new HttpError(400, "invalid_deck");
-          return this.withDrive(auth, async (drive) => json(await drive.sync(body.deck, body.name, (deckId) => this.notify(deckId))));
+          return this.withDrive(auth, async (drive) => {
+            const result = await drive.sync(body.deck, body.name, (deckId) => this.notify(deckId));
+            if (Number.isSafeInteger(body.loadedAt) && body.loadedAt > 0) {
+              const key = DECK_LOAD_PREFIX + result.deck.deckId;
+              const prior = deckLoads(await this.storage.get(key));
+              const latest = { actor: validLoadActor(body.loadActor), loadedAt: Math.min(body.loadedAt, Date.now()) };
+              if (!prior.some(load => load.actor === latest.actor && load.loadedAt >= latest.loadedAt)) {
+                // Two distinct sources suffice to find the newest load after excluding one installation.
+                const next = [latest, ...prior.filter(load => load.actor !== latest.actor)]
+                  .sort((left, right) => right.loadedAt - left.loadedAt).slice(0, 2);
+                if (next.includes(latest)) await this.storage.put(key, next);
+              }
+            }
+            return json(result);
+          });
         }
         default: throw new HttpError(404, "not_found");
       }

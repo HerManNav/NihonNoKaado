@@ -168,7 +168,7 @@ function fakeGoogle() {
   return { authorize, fetch, files, calls };
 }
 
-async function browserInstance(t, browser, { origin, endpoint, google, mobile = false, cards = [] }) {
+async function browserInstance(t, browser, { origin, endpoint, google, mobile = false, cards = [], localDeckId = deckId }) {
   const context = await browser.newContext({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1100, height: 850 },
     isMobile: mobile,
@@ -215,7 +215,7 @@ async function browserInstance(t, browser, { origin, endpoint, google, mobile = 
       localStorage.setItem(deckKey, JSON.stringify(cards));
       localStorage.setItem("japanese-cards.deck-identity.v1", JSON.stringify({ version: 1, activeDeckId: deckId, fingerprints: {} }));
     }
-  }, { origin, endpoint, deckKey, deckId, cards });
+  }, { origin, endpoint, deckKey, deckId: localDeckId, cards });
   const page = await context.newPage();
   page.on("pageerror", error => errors.push(error.message));
   page.on("request", request => {
@@ -467,6 +467,8 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
   await mobileToggle.tap();
   await mobileContinue.tap();
   await waitForSignIn(mobile);
+  await waitForCard(mobile, "neko", "cat");
+  assert.equal(await mobile.app.locator("#settings-screen").isVisible(), true, "Sign-in restores the deck in place");
   assert.equal(mobile.authorizationAttempts.at(-1).searchParams.get("prompt"), "select_account");
   assert.equal(mobile.authResponses.includes("/auth/callback 303"), false, "A second installation reuses the retained grant without a consent retry");
   await openDeck(desktop);
@@ -526,7 +528,7 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
 
   await backToHome(desktop);
   await importDifferentDeck(desktop);
-  await waitForCloudDeck(google, "custom:unrelated-deck");
+  const moreRecentlyModified = await waitForCloudDeck(google, "custom:unrelated-deck");
   await waitForCard(mobile, "sora", null);
   await waitForCard(mobile, "neko", "kitten");
   await waitForCard(desktop, "neko", null);
@@ -551,8 +553,53 @@ test("desktop and mobile PWA sync through two app origins and a local Worker", {
   assert.equal(await syncedOption.isVisible(), true, "Escape keeps the Drive import list open");
   await waitForCard(desktop, "sora", "sky");
   await syncedOption.click();
+  const recentLoad = desktop.page.waitForResponse(response => {
+    if (new URL(response.url()).pathname !== "/sync" || !response.ok()) return false;
+    const body = response.request().postDataJSON();
+    return body?.deck?.deckId === deckId && Number.isSafeInteger(body.loadedAt);
+  });
   await replaceDialog.getByRole("button", { name: "Replace deck" }).click();
   await waitForCard(desktop, "neko", "kitten");
+  await recentLoad;
+
+  moreRecentlyModified.metadata.modifiedTime = "2026-11-26T14:30:00.000Z";
+  const returning = await browserInstance(t, browser, {
+    origin: mobileOrigin, endpoint, google, mobile: true, localDeckId: "custom:local-before-sign-in",
+    cards: [{ japanese: "umi", hiragana: "うみ", english: "sea" }],
+  });
+  const allowSignIn = returning.holdAuthorization();
+  try {
+    await (await settings(returning)).tap();
+    await returning.app.getByRole("link", { name: "Continue with Google" }).tap();
+    await openDeck(returning);
+    await row(returning, "umi").locator(".edit-word-button").press("Enter");
+    await returning.app.locator("#cancel-edit-button").waitFor();
+  } finally { allowSignIn(); }
+  await waitForSignIn(returning);
+  await waitForCard(returning, "umi", "sea");
+  await returning.app.locator("#cancel-edit-button").tap();
+  await waitForCard(returning, "neko", "kitten");
+  await waitForCard(returning, "sora", null);
+  await waitForCloudDeck(google, "custom:local-before-sign-in");
+
+  await openMobileImport(returning);
+  await returning.app.locator('#drive-deck-options button[data-deck-id="custom:unrelated-deck"]').tap();
+  const ownLoad = returning.page.waitForResponse(response => {
+    if (new URL(response.url()).pathname !== "/sync" || !response.ok()) return false;
+    const body = response.request().postDataJSON();
+    return body?.deck?.deckId === "custom:unrelated-deck" && Boolean(body.loadActor) && Number.isSafeInteger(body.loadedAt);
+  });
+  await returning.app.getByRole("dialog", { name: "Replace your deck?" }).getByRole("button", { name: "Replace deck" }).tap();
+  await waitForCard(returning, "sora", "sky");
+  await ownLoad;
+  await backToHome(returning);
+  const returningToggle = await settings(returning);
+  await returning.app.locator("#deck-sync-logout").click();
+  await returningToggle.tap();
+  await returning.app.getByRole("link", { name: "Continue with Google" }).tap();
+  await waitForSignIn(returning);
+  await waitForCard(returning, "neko", "kitten");
+  await waitForCard(returning, "sora", null);
 
   const toggle = mobile.app.locator("#deck-sync-toggle");
   await mobile.app.locator("#deck-sync-logout").click();

@@ -14,7 +14,9 @@ When sync is off, the Drive section points to Settings. Each listed deck has a s
 
 Before opening Google sign-in, Settings explains that JapanCards uses Drive only for the folder and deck files it creates for sync and asks the user to select Google's Drive file permission. Google can return a successful identity authorization with only part of the requested permissions. An identity-only grant leaves sync off, and both the callback page and Settings explain which permission to select on the next attempt.
 
-After successful sign-in, the callback page directs users back to **View deck → Deck tools → Import deck → Google Drive decks** to select a synced deck.
+After a new Google sign-in, JapanCards automatically opens the last Drive deck used on another signed-in installation. Practice, edits, drafts, and confirmations defer the switch until it is safe. The client journals the outgoing deck first and leaves it active if the account's catalog is empty. The restore runs once per sign-in and retries transient failures. Re-enabling an existing session resumes normal sync. Other decks remain available under **View deck → Deck tools → Import deck → Google Drive decks**.
+
+Opening the current deck, starting practice, or explicitly importing a deck records use under the signed-in account. Background refresh and automatic restore leave this history alone. The client sends `loadedAt` and an opaque installation ID through the existing `/sync` request. The Worker retains the two newest distinct sources per deck, so `/decks?excludeLoadActor=…` can return the newest use even when the requesting installation used that deck more recently. Catalogs with no matching recorded use fall back to Drive modification time. Old timestamp-only events remain readable as unattributed history. Older clients cannot report past opens retroactively.
 
 Google OAuth uses a public browser, verified state, PKCE, and an installation-held polling secret. The sync Worker retains the refresh grant server-side and authenticates app installations with opaque sessions. A Durable Object keyed by the Google subject serializes Drive reads, merges, and writes across installations. It sends invalidation hints to authenticated WebSocket observers after successful writes. Clients fetch the latest state on reconnect and foreground return. An inactive or suspended app catches up when it runs again.
 
@@ -30,7 +32,7 @@ Card IDs survive text changes and portable export/import. A deterministic seed l
 
 The client saves the visible deck through existing storage and tracks per-deck sync state asynchronously in IndexedDB. The journal retains the last visible snapshot for recovery. A deck switch waits for the previous deck's journal and stages the replacement before changing the visible deck. A short local write marker reconnects a replacement to its identity if the browser shuts down between the two writes. The client scopes queued uploads to the installation's Google account and starts from visible cards when a different account connects. It keeps prior accounts' journal history local.
 
-During learning, an open card edit, an inline draft, or the tutorial, incoming changes are saved in the journal and held from the visible deck. Finishing or leaving practice applies queued changes to the current deck. Learning history stays on the installation.
+During learning, an open card edit, an inline draft, or the tutorial, incoming changes are saved in the journal and held from the visible deck. The sign-in restore waits until it can safely switch decks. Finishing or leaving practice applies queued changes to the current deck. Learning history stays on the installation.
 
 ## Code ownership
 
@@ -44,4 +46,4 @@ During learning, an open card edit, an inline draft, or the tutorial, incoming c
 
 ## Verification
 
-The [Worker setup](../../sync-server/README.md) lists the deployment settings and live acceptance steps. The local browser harness serves two separate app origins against a real local Worker and Durable Objects with a simulated Google API.
+The [Worker setup](../../sync-server/README.md) lists deployment settings and live acceptance steps. The local browser harness uses two app origins, a real local Worker with Durable Objects, and a simulated Google API. It checks automatic restore on sign-in, load order versus modification order, and deferral while an edit is open.

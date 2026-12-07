@@ -681,7 +681,7 @@ function writeCurrentDeck(nextCards, deckId, { clear = false } = {}) {
   if (persistActiveDeckIdentity(deckId) && marked) clearDeckWrite();
 }
 
-function saveCards(nextCards, deckId = activeDeckId, { loaded = false, name } = {}) {
+function saveCards(nextCards, deckId = activeDeckId, { loaded = false, trackLoad = loaded, name } = {}) {
   if (resetInProgress) return false;
   const before = !loaded && deckId === activeDeckId ? cards : undefined;
   if (deckSync) {
@@ -692,7 +692,7 @@ function saveCards(nextCards, deckId = activeDeckId, { loaded = false, name } = 
     writeCurrentDeck(nextCards, deckId);
     storageWarning = "";
     void registerDeckFingerprint(nextCards, deckId);
-    deckSync?.record({ deckId, cards: nextCards, name }, { before, loaded });
+    deckSync?.record({ deckId, cards: nextCards, name }, { before, loaded, trackLoad });
     return true;
   } catch {
     storageWarning = "Browser storage is unavailable. Export a backup before closing this page.";
@@ -840,7 +840,10 @@ function initializeDeckSync() {
     core: window.JapaneseCardsDeckSyncCore,
     active: activeSyncDeck,
     canApply: canApplySyncedDeck,
+    canRestore: () => canApplySyncedDeck() && !pendingConfirmation && !driveDeckLoadInProgress
+      && screens.defaultConfirm.hidden && screens.clear.hidden,
     apply: applySyncedDeck,
+    restore: restoreSignedInDeck,
     changed: () => { if (!screens.defaults.hidden) void refreshDriveDecks(); },
     status: (state) => {
       toggle.checked = state.enabled;
@@ -869,6 +872,25 @@ function initializeDeckSync() {
     void deckSync.continueSignIn(browser);
   };
   deckSync.start();
+}
+
+async function restoreSignedInDeck({ deck, name }, isCurrent) {
+  const sync = deckSync;
+  await sync.beforeSwitch();
+  if (!isCurrent()) return false;
+  const imported = window.JapaneseCardsDeckSyncCore.materialize(deck);
+  const nextCards = await sync.stageLoad({ deckId: deck.deckId, cards: imported, name }, deck);
+  if (!isCurrent()) return false;
+  if (!saveCards(nextCards, deck.deckId, { loaded: true, trackLoad: false, name })) {
+    throw new Error("Recent Drive deck could not be saved");
+  }
+  cards = nextCards;
+  if (!screens.deck.hidden) {
+    renderDeckList();
+    wordList.scrollTop = 0;
+  }
+  updateDeckCount();
+  return true;
 }
 
 async function prepareSyncDeckSwitch() {
@@ -1610,6 +1632,7 @@ function startPractice() {
   const fromEnglish = originLanguage.value === "english";
   const allMeaningCount = sourceCards.reduce((total, card) => total + card.meanings.length, 0);
   const sessionSize = tutorialSession ? 5 : selectedSessionSize === "all" ? allMeaningCount : selectedSessionSize;
+  if (!tutorialSession) deckSync?.recordUse();
   cancelPracticeTimers();
   sessionDeckId = activeDeckId;
   sessionDirection = fromEnglish ? "english" : "japanese";
@@ -2734,6 +2757,7 @@ async function clearDeck() {
 }
 
 addButton.addEventListener("click", () => {
+  if (!window.JapaneseCardsTutorial?.active) deckSync?.recordUse();
   renderDeckList();
   showScreen("deck");
 });
