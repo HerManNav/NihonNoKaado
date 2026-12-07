@@ -39,7 +39,12 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     write('sync-server/web-dist/retired.js','stale web asset');
     execFileSync(process.execPath,[path.join(directory,'android-app/scripts/copy-web.mjs'),'--browser'],{encoding:'utf8'});
     const browserBundle = path.join(directory,'sync-server/web-dist');
-    for (const file of shared) assert.deepEqual(fs.readFileSync(path.join(browserBundle,file)),fs.readFileSync(path.join(root,file)));
+    for (const file of shared.filter(name => name !== 'terms.html')) {
+      assert.deepEqual(fs.readFileSync(path.join(browserBundle, file)), fs.readFileSync(path.join(root, file)));
+    }
+    const webTerms = fs.readFileSync(path.join(browserBundle, 'terms.html'), 'utf8');
+    assert.match(webTerms, /href="\/privacy"/);
+    assert.doesNotMatch(webTerms, /href="\/privacy\.html"/);
     for (const file of pwa) assert.deepEqual(fs.readFileSync(path.join(browserBundle,'android-pwa',file)),fs.readFileSync(path.join(root,'android-pwa',file)));
     assert.deepEqual(fs.readFileSync(path.join(browserBundle,'about.html')),fs.readFileSync(path.join(root,'about.html')));
     assert.equal(fs.existsSync(path.join(browserBundle,'retired.js')),false);

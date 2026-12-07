@@ -23,6 +23,11 @@
     <svg class="back-arrow-definitions" width="0" height="0" aria-hidden="true" focusable="false">
       <symbol id="back-arrow" viewBox="0 0 16 16"><path d="M13 8H3m4-4L3 8l4 4" /></symbol>
     </svg>
+    <template id="trash-icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7" />
+      </svg>
+    </template>
     <section id="language-gate" class="language-gate is-initial-entry" aria-label="Choose a language">
       <button id="language-selector-back" class="language-selector-back text-button back-button" type="button" hidden>
         <svg aria-hidden="true" focusable="false"><use href="#back-arrow" /></svg><span>Back</span>
@@ -207,11 +212,6 @@
             <h2 id="drive-decks-title">Google Drive decks</h2>
             <p id="drive-decks-status" class="subtle-text" role="status"></p>
             <div id="drive-deck-options" class="default-deck-list"></div>
-            <template id="drive-deck-trash-icon">
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7" />
-              </svg>
-            </template>
           </section>
         </div>
       </section>

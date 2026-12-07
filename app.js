@@ -1207,6 +1207,7 @@ function updateDeckCount() {
 
 function renderDeckList(highlightIndex = -1) {
   const count = cards.length;
+  const trashIcon = document.querySelector("#trash-icon").content;
   deckListCount.textContent = count === 1 ? "1 word" : `${count} words`;
   wordList.replaceChildren();
   wordList.append(createDeckEntryRow());
@@ -1223,7 +1224,7 @@ function renderDeckList(highlightIndex = -1) {
     const removeButton = document.createElement("button");
     removeButton.className = "remove-word-button";
     removeButton.type = "button";
-    removeButton.textContent = "×";
+    removeButton.append(trashIcon.cloneNode(true));
     removeButton.setAttribute("aria-label", `Remove ${card.japanese}`);
     removeButton.title = "Remove this word";
     removeButton.addEventListener("click", () => removeDeckCard(index));
@@ -1247,7 +1248,7 @@ function renderDeckList(highlightIndex = -1) {
     const english = document.createElement("p");
     english.textContent = card.meanings.map((meaning) => meaning.replace(/\r\n|\r|\n/g, "    ")).join("  ·  ");
     details.append(japanese, english);
-    row.append(removeButton, details, editButton);
+    row.append(details, editButton, removeButton);
     wordList.append(row);
   });
   const empty = document.createElement("p");
@@ -1962,7 +1963,7 @@ function gradePracticeCard(grade, releaseY = 0, releaseSpeed = 0) {
   laterDropZone.classList.remove("is-drop-approaching");
   flashcard.classList.remove("is-dragging", "is-drag-snap", "is-denied-jitter");
   flashcard.style.setProperty("--drag-y", `${releaseY}px`);
-  const carry = reducedMotion ? 0 : Math.min(correct ? 180 : 42, releaseSpeed * (correct ? 114 : 29));
+  const carry = reducedMotion ? 0 : Math.min(correct ? 180 : 110, releaseSpeed * (correct ? 114 : 66));
   flashcard.style.setProperty("--release-carry", `${Math.round(carry)}px`);
   navigator.vibrate?.(correct ? [170, 100, 55] : 65);
   if (correct) {
@@ -1972,7 +1973,7 @@ function gradePracticeCard(grade, releaseY = 0, releaseSpeed = 0) {
     flashcard.classList.add("is-confirming-miss");
     schedulePracticeAdvance(() => {
       flashcard.classList.add("is-miss-exit");
-      schedulePracticeAdvance(finishPracticeAdvance, reducedMotion ? 0 : 190);
+      schedulePracticeAdvance(finishPracticeAdvance, reducedMotion ? 0 : 320);
     }, reducedMotion ? 150 : 510);
   }
   return true;
@@ -2123,6 +2124,7 @@ function clearFlashcardDragStyles() {
   flashcard.style.removeProperty("--drag-y");
   flashcard.style.removeProperty("--release-carry");
   flashcard.style.removeProperty("--drag-rotation");
+  flashcard.style.removeProperty("--drag-opacity");
   flashcard.style.removeProperty("--flashcard-drag-bg");
   correctDropZone.classList.remove("is-drop-approaching");
   laterDropZone.classList.remove("is-drop-approaching");
@@ -2143,10 +2145,12 @@ function currentFlashcardScrollArea() {
 function updateFlashcardLayout() {
   const area = currentFlashcardScrollArea();
   if (!area) return;
-  flashcardFrame.style.setProperty("--card-copy-height", `${area.firstElementChild.offsetHeight}px`);
+  const contentHeight = area.firstElementChild.offsetHeight;
+  flashcardFrame.style.setProperty("--card-copy-height", `${contentHeight}px`);
   const visibleHeight = area.clientHeight;
   const scrollLimit = area.scrollHeight - visibleHeight;
-  flashcardScrollbar.hidden = visibleHeight === 0 || scrollLimit <= 1;
+  // The answer's entrance transform can extend scrollHeight without overflowing the layout.
+  flashcardScrollbar.hidden = visibleHeight === 0 || contentHeight - visibleHeight <= 1;
   if (flashcardScrollbar.hidden) return;
   flashcardScrollbar.max = String(scrollLimit);
   flashcardScrollbar.value = String(area.scrollTop);
@@ -2198,6 +2202,7 @@ function moveFlashcardDrag(event) {
     if (samples.length > 12) samples.shift();
     const ratio = Math.min(1, Math.abs(deltaY) / flashcardDrag.gradeThreshold);
     flashcard.style.setProperty("--drag-y", `${deltaY}px`);
+    flashcard.style.setProperty("--drag-opacity", String(deltaY > 0 ? 1 - ratio * 0.32 : 1));
     const tint = deltaY < 0 ? "202, 228, 193" : "239, 191, 184";
     flashcard.style.setProperty("--flashcard-drag-bg", `rgba(${tint}, ${ratio * 0.54})`);
     correctDropZone.classList.toggle("is-drop-approaching", deltaY < 0 && ratio > 0.15);
@@ -2528,7 +2533,7 @@ async function refreshDriveDecks() {
       remove.className = "drive-deck-trash";
       remove.setAttribute("aria-label", "Move this deck to Google Drive Trash");
       remove.title = "Move this deck to Google Drive Trash";
-      remove.append(document.querySelector("#drive-deck-trash-icon").content.cloneNode(true));
+      remove.append(document.querySelector("#trash-icon").content.cloneNode(true));
       remove.addEventListener("click", async () => {
         if (!await confirmAction(driveTrashDialog, "trash")) return;
         option.disabled = remove.disabled = true;

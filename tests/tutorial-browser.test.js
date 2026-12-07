@@ -142,16 +142,34 @@ async function tip(page, number, { introEnd = false } = {}) {
   if (number >= 10 && number <= 12) assert.equal(geometry.menuCovered, false, "All deck menu labels remain uncovered");
 }
 
-test("saved cards open the editor by click, tap or keyboard and keep Remove separate", { skip: !chromium }, async t => {
+test("saved cards open the editor and show a centered trash button at the right", { skip: !chromium }, async t => {
   for (const mobile of [false, true]) {
     const page = await session(t, { language: "en", seen: true, saved: true, mobile });
     const activate = locator => mobile ? locator.tap() : locator.click();
     await activate(page.locator("#add-button"));
     const row = page.locator(".word-row[data-card-index]").first();
     const edit = row.getByRole("button", { name: "Edit neko" });
+    const remove = row.getByRole("button", { name: "Remove neko" });
     const cancel = page.locator("#cancel-edit-button");
     const word = page.locator("#japanese-word");
     assert.equal(await edit.textContent(), "");
+    const trash = await remove.evaluate(button => {
+      const bounds = button.getBoundingClientRect();
+      const row = button.closest(".word-row");
+      const details = row.querySelector(".word-details").getBoundingClientRect();
+      const card = row.getBoundingClientRect();
+      const path = button.querySelector("svg path");
+      const icon = path.getBBox();
+      const center = new DOMPoint(icon.x + icon.width / 2, icon.y + icon.height / 2)
+        .matrixTransform(path.getScreenCTM());
+      return {
+        right: bounds.left >= details.right && card.right - bounds.right < 16,
+        centeredInCard: Math.abs(bounds.top + bounds.height / 2 - (card.top + card.height / 2)) <= 1,
+        centeredInButton: Math.abs(center.x - (bounds.left + bounds.width / 2)) <= 1
+          && Math.abs(center.y - (bounds.top + bounds.height / 2)) <= 1,
+      };
+    });
+    assert.deepEqual(trash, { right: true, centeredInCard: true, centeredInButton: true });
     await activate(row);
     await word.waitFor();
     assert.equal(await word.inputValue(), "neko");
@@ -162,7 +180,7 @@ test("saved cards open the editor by click, tap or keyboard and keep Remove sepa
     await word.waitFor();
     assert.equal(await word.inputValue(), "neko");
     await activate(cancel);
-    await activate(row.getByRole("button", { name: "Remove neko" }));
+    await activate(remove);
     await row.waitFor({ state: "detached" });
     assert.equal(await page.locator("#add-screen").isHidden(), true);
   }
@@ -336,8 +354,12 @@ test("touch grades both directions and sweeps hidden translations in the results
     }
     const rail = index === 1 ? await page.locator(".progress-line").boundingBox() : null;
     const releaseY = rail ? Math.round(rail.y + rail.height / 2) : y + (grade === "correct" ? -120 : 120);
+    let releaseOpacity;
     await touchTrail(cdp, [0, 1 / 3, 2 / 3, 1].map(distance => ({ x, y: Math.round(y + (releaseY - y) * distance) })),
-      rail ? () => page.waitForFunction(({ x, y }) => document.elementFromPoint(x, y)?.closest("#flashcard"), { x, y: releaseY }) : undefined);
+      rail ? async () => {
+        await page.waitForFunction(({ x, y }) => document.elementFromPoint(x, y)?.closest("#flashcard"), { x, y: releaseY });
+        releaseOpacity = await card.evaluate(node => getComputedStyle(node).opacity);
+      } : undefined);
     await page.waitForFunction(index => attemptGrades[index] !== null, index);
     assert.equal(await page.evaluate(index => attemptGrades[index], index), grade);
     const animation = grade === "correct" ? "is-correct-exit" : "is-confirming-miss";
@@ -362,10 +384,25 @@ test("touch grades both directions and sweeps hidden translations in the results
     } else if (index === 1) {
       const offset = node => new DOMMatrix(getComputedStyle(node).transform).m42;
       const carry = await card.evaluate(node => parseFloat(node.style.getPropertyValue("--release-carry")));
-      assert.ok(carry >= 0 && carry <= 42);
+      assert.ok(carry >= 0 && carry <= 110);
+      assert.ok(Number(releaseOpacity) < 1);
+      assert.equal(await card.evaluate(node => getComputedStyle(node).opacity), releaseOpacity);
       await page.waitForFunction(() => flashcard.classList.contains("is-miss-exit"));
       await page.waitForFunction(() => new DOMMatrix(getComputedStyle(flashcard).transform).m41 < -10);
       assert.equal(await card.evaluate(offset), releaseY - y + carry);
+      assert.equal(await card.evaluate(node => getComputedStyle(node).opacity), releaseOpacity);
+      const { duration, finalTransform, clockwise } = await card.evaluate(node => {
+        const transition = node.getAnimations().find(animation => animation.transitionProperty === "transform");
+        const current = new DOMMatrix(getComputedStyle(node).transform);
+        return {
+          duration: transition.effect.getTiming().duration,
+          finalTransform: transition.effect.getKeyframes().at(-1).transform,
+          clockwise: current.b > 0,
+        };
+      });
+      assert.equal(duration, 320);
+      assert.match(finalTransform, /rotate\(20deg\)/);
+      assert.equal(clockwise, true);
     }
     if (index < 4) await page.waitForFunction(index => practiceIndex === index + 1, index);
   }
@@ -489,6 +526,98 @@ test("the practice exit dialog takes focus over the guided tutorial", { skip: !c
   await prompt.getByRole("button", { name: "End session" }).click();
   await page.locator("#home-screen").waitFor({ state: "visible" });
   assert.equal(await page.evaluate(() => window.JapaneseCardsTutorial.active), false);
+});
+
+for (const mobile of [false, true]) test(`${mobile ? "touch" : "desktop"} review by progress dot and right swipe hides the scrollbar on a fitting answer`, { skip: !chromium }, async t => {
+  const saved = {
+    ...savedCard,
+    meanings: ["First meaning", "Second meaning"],
+    examples: Array.from({ length: 2 }, () => ({ romaji: "neko wa genki desu", hiragana: "ねこはげんきです", english: "The cat is doing well." })),
+  };
+  const page = await session(t, { language: "en", seen: true, saved, mobile, reducedMotion: "no-preference" });
+  const card = page.locator("#flashcard");
+  const activate = locator => mobile ? locator.tap() : locator.click();
+  await activate(page.locator("#start-button"));
+  await card.press("Space");
+  await page.waitForFunction(() => practicePhase === "revealed");
+  await activate(page.locator("#correctly-guessed-button"));
+  await page.waitForFunction(() => practiceIndex === 1 && practicePhase === "guessing");
+  await page.evaluate(() => {
+    const scrollbar = document.querySelector("#flashcard-scrollbar");
+    window.reviewScrollbarVisibility = [];
+    new MutationObserver(() => {
+      if (reviewIndex !== null) window.reviewScrollbarVisibility.push(!scrollbar.hidden);
+    }).observe(scrollbar, { attributes: true, attributeFilter: ["hidden"] });
+  });
+
+  const dots = page.locator(".progress-point");
+  async function checkReview() {
+    await page.waitForFunction(() => reviewIndex === 0);
+    await page.locator("#answer-word").evaluate(async answer => {
+      await Promise.all(answer.getAnimations().map(animation => animation.finished));
+    });
+    assert.equal(await page.locator("#flashcard-scrollbar").isVisible(), false);
+    assert.equal(await page.evaluate(() => window.reviewScrollbarVisibility.includes(true)), false, "No scrollbar during review entry");
+  }
+  await activate(dots.nth(0));
+  await checkReview();
+  await activate(dots.nth(1));
+  await page.waitForFunction(() => reviewIndex === null);
+  const bounds = await card.boundingBox();
+  const y = Math.round(bounds.y + bounds.height / 2);
+  const x = Math.round(bounds.x + bounds.width / 3);
+  if (mobile) {
+    const cdp = await page.context().newCDPSession(page);
+    await touchTrail(cdp, [0, 40, 85, 120].map(distance => ({ x: x + distance, y })));
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 120, y, { steps: 4 });
+    await page.mouse.up();
+  }
+  await checkReview();
+});
+
+test("desktop miss drag carries its release opacity into a clockwise left exit", { skip: !chromium }, async t => {
+  const page = await session(t, { language: "en", seen: true, saved: true, reducedMotion: "no-preference" });
+  const card = page.locator("#flashcard");
+  await page.locator("#start-button").click();
+  await card.press("Space");
+  await page.waitForFunction(() => practicePhase === "revealed");
+  await card.evaluate(node => node.addEventListener("pointerup", () => {
+    window.missReleaseOpacity = getComputedStyle(node).opacity;
+  }, { capture: true, once: true }));
+  const bounds = await card.boundingBox();
+  const x = Math.round(bounds.x + bounds.width / 2);
+  const y = Math.round(bounds.y + bounds.height / 2);
+  const cdp = await page.context().newCDPSession(page);
+  const start = Date.now() / 1000 - 0.06;
+  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1, timestamp: start });
+  for (const [index, distance] of [40, 85, 130].entries()) {
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y: y + distance, buttons: 1, timestamp: start + (index + 1) * 0.02 });
+  }
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y: y + 130, button: "left", clickCount: 1, timestamp: start + 0.08 });
+  await page.waitForFunction(() => attemptGrades[0] === "incorrect");
+  const release = await card.evaluate(node => ({
+    opacity: getComputedStyle(node).opacity,
+    draggedOpacity: window.missReleaseOpacity,
+    carry: parseFloat(node.style.getPropertyValue("--release-carry")),
+  }));
+  assert.ok(release.carry > 42 && release.carry <= 110);
+  assert.ok(Number(release.draggedOpacity) < 1);
+  assert.equal(release.opacity, release.draggedOpacity);
+  await page.waitForFunction(() => {
+    const transform = new DOMMatrix(getComputedStyle(flashcard).transform);
+    return flashcard.classList.contains("is-miss-exit") && transform.e < -10 && transform.b > 0;
+  });
+  const exit = await card.evaluate(node => {
+    const transition = node.getAnimations().find(animation => animation.transitionProperty === "transform");
+    return { duration: transition.effect.getTiming().duration, end: transition.effect.getKeyframes().at(-1).transform,
+      opacity: getComputedStyle(node).opacity };
+  });
+  assert.equal(exit.duration, 320);
+  assert.match(exit.end, /rotate\(20deg\)/);
+  assert.equal(exit.opacity, release.draggedOpacity);
 });
 
 test("the progress rail is pinned and overflowing cards scroll only through the vertical scrollbar", { skip: !chromium }, async t => {

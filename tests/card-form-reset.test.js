@@ -222,6 +222,7 @@ function setup() {
   context.document.querySelector("#add-feedback");
   Object.assign(docNodes, {
     "#add-feedback": addFeedback,
+    "#trash-icon": { content: { cloneNode: () => new FakeElement("svg") } },
     "#add-spelling-suggestions": addSuggestions,
     "#add-deck-matches": addMatches,
     "#add-deck-empty": addEmpty,

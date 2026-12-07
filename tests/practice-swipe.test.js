@@ -195,7 +195,7 @@ test("an upward drag spins out, vibrates long then short, and grades only once",
   assert.equal(swipe.context.practiceIndex, 1);
 });
 
-test("release speed adds more carry upward than downward and stops after a pause", () => {
+test("release speed adds carry to both grades and stops after a pause", () => {
   function carry(direction, duration, pause = 5, reduceMotion = false) {
     const { context, flashcard } = makeHarness();
     context.window.matchMedia = () => ({ matches: reduceMotion });
@@ -217,13 +217,14 @@ test("release speed adds more carry upward than downward and stops after a pause
   const slowDown = carry(1, 240);
   const fastDown = carry(1, 60);
   assert.ok(fastUp > 120 && fastUp > slowUp && slowUp >= 50);
-  assert.ok(fastDown > 20 && fastDown > slowDown && slowDown >= 12);
-  assert.ok(fastUp >= fastDown * 4);
+  assert.ok(fastDown > 90 && fastDown <= 110 && fastDown > slowDown && slowDown >= 30);
+  assert.ok(fastUp > fastDown);
   const sparseUp = carry(-1, 360);
   assert.ok(sparseUp > 0 && sparseUp < slowUp);
   assert.equal(carry(-1, 60, 120), 0);
   assert.equal(carry(1, 60, 120), 0);
   assert.equal(carry(-1, 60, 5, true), 0);
+  assert.equal(carry(1, 60, 5, true), 0);
 });
 
 test("short and cancelled horizontal swipes do not grade", () => {
@@ -341,7 +342,7 @@ test("a miss pulses at the release position then slides left with a single vibra
   assert.equal(flashcard.classList.contains("is-miss-exit"), true);
   assert.equal(flashcard.style["--drag-y"], "120px");
   const exit = timers.get(context.practiceAdvanceTimer);
-  assert.equal(exit.delay, 190);
+  assert.equal(exit.delay, 320);
   exit.fn();
   assert.equal(context.practiceIndex, 1);
 });
@@ -510,7 +511,7 @@ test("feedback layout, miss action, summary, and responsive gesture affordances 
   assert.match(styles, /\.flashcard\.is-render-reset \.flashcard-inner \{ transition: none; \}/);
   assert.match(styles, /touch-action:\s*none/);
   assert.match(styles, /\.flashcard\.is-correct-exit/);
-  assert.match(styles, /button:disabled[^\n]*\n\.flashcard:disabled \{ cursor: default; opacity: 1; \}/);
+  assert.match(styles, /\.flashcard:disabled:not\(\.is-confirming-miss\) \{ opacity: 1; \}/);
   assert.doesNotMatch(styles, /\.flashcard\.is-swipe-exit-left, \.flashcard\.is-swipe-exit-right \{ opacity:/);
   assert.doesNotMatch(styles, /@keyframes swipe-enter-from-(left|right) \{ from \{ opacity:/);
 });
