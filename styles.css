@@ -65,6 +65,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 @font-face { font-family: "Yuji Syuku"; src: url("yuji-syuku.woff2") format("woff2"); font-display: swap; }
 .brand-wordmark { color: #30392f; font-family: "Yuji Syuku", Georgia, serif; font-weight: 400; letter-spacing: -.045em; }
 #app-title { margin-bottom: 20px; font-size: clamp(34px, 10.4vw, 56px); line-height: 1.12; }
+.native-app #app-title { color: transparent; background: url("launch_wordmark.png") center / 114% auto no-repeat; }
 .home-hiragana { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: #737e58; font: 400 clamp(72px, 25vw, 176px)/1 "Yuji Syuku", serif; opacity: .14; }
 .home-hiragana span { position: absolute; white-space: nowrap; }
 .home-hiragana span:nth-child(1) { top: 6%; left: -5%; transform: rotate(-17deg); }

@@ -17,6 +17,9 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
   try {
     for (const file of shared) write(file,fs.readFileSync(path.join(root,file)));
     write('android-app/scripts/copy-web.mjs',fs.readFileSync(path.join(root,'android-app/scripts/copy-web.mjs')));
+    const wordmarkPath = 'android-app/android/app/src/main/res/drawable-xxxhdpi/launch_wordmark.png';
+    const wordmark = fs.readFileSync(path.join(root, wordmarkPath));
+    write(wordmarkPath, wordmark);
     const fixtures = {
       'manifest.json':JSON.stringify({decks:[{file:'english/starter.json',spanishFile:'spanish/starter.json'}]}),
       'example-suggestions.json':JSON.stringify({format:2,parts:[{file:'example-suggestions/part-000.json'}],constructionSpellings:[{japanese:'matteite',meaning:'to wait',language:'en'}]}),
@@ -31,6 +34,8 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     write('android-app/www/decks/example-suggestions/part-999.json','stale part');
     execFileSync(process.execPath,[path.join(directory,'android-app/scripts/copy-web.mjs')],{encoding:'utf8'});
     for (const file of shared) assert.deepEqual(fs.readFileSync(path.join(directory,'android-app/www',file)),fs.readFileSync(path.join(root,file)));
+    assert.deepEqual(fs.readFileSync(path.join(directory, 'android-app/www/launch_wordmark.png')), wordmark);
+    assert.match(fs.readFileSync(path.join(directory, 'android-app/www/styles.css'), 'utf8'), /\.native-app #app-title \{[^}]*url\("launch_wordmark\.png"\)/);
     for (const file of Object.keys(fixtures)) assert.deepEqual(fs.readFileSync(path.join(directory,'android-app/www/decks',file)),fs.readFileSync(path.join(directory,'decks',file)));
     for (const file of ['source-data','unused.json','example-suggestions/part-999.json']) assert.equal(fs.existsSync(path.join(directory,'android-app/www/decks',file)),false,file);
     const pwa = ['index.html','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','icon-maskable-512.png'];
@@ -48,6 +53,7 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     for (const file of pwa) assert.deepEqual(fs.readFileSync(path.join(browserBundle,'android-pwa',file)),fs.readFileSync(path.join(root,'android-pwa',file)));
     assert.deepEqual(fs.readFileSync(path.join(browserBundle,'about.html')),fs.readFileSync(path.join(root,'about.html')));
     assert.equal(fs.existsSync(path.join(browserBundle,'retired.js')),false);
+    assert.equal(fs.existsSync(path.join(browserBundle, 'launch_wordmark.png')), false);
   } finally {
     fs.rmSync(directory,{recursive:true,force:true});
   }

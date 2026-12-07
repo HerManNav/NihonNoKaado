@@ -225,8 +225,10 @@ let sessionDeckId = null;
 let sessionDirection = "japanese";
 let practiceAdvanceTimer = null;
 let practiceMenuFade = null;
-let practiceHistoryActive = false;
-let closingPracticeHistory = false;
+const browserScreens = [];
+const browserScreenSession = Math.random().toString(36).slice(2);
+let browserScreenIndex = 0;
+let restoringBrowserScreen = false;
 let practiceAdvanceAfterExitDialog = null;
 let flipUnlockTimer = null;
 let flipGeneration = 0;
@@ -1064,13 +1066,13 @@ function showScreen(name, onShown = () => {}) {
   }
   if (name !== "practice") {
     if (practiceExitDialog.open) practiceExitDialog.close("cancel");
-    clearPracticeHistory();
     cancelPracticeTimers();
     wordPopupBlocksCardAdvance = false;
     hideWordTranslationPopup();
   }
   const currentScreen = Object.values(screens).find(screen => !screen.hidden);
   const nextScreen = screens[name];
+  rememberBrowserScreen(name);
   const update = () => {
     Object.entries(screens).forEach(([key, screen]) => { screen.hidden = key !== name; });
     if (name === "home") updateDeckCount();
@@ -1094,40 +1096,124 @@ function showScreen(name, onShown = () => {}) {
     };
     return;
   }
-  if (typeof document.startViewTransition === "function" && !window.JapaneseCardsTutorial?.active) document.startViewTransition(update);
-  else update();
+  if (!restoringBrowserScreen && typeof document.startViewTransition === "function" && !window.JapaneseCardsTutorial?.active) {
+    const transition = document.startViewTransition(update);
+    transition?.ready?.catch(() => {});
+  } else update();
 }
 
 function returnFromDeckFeature() {
   showScreen(deckFeatureReturnScreen);
 }
 
-function markPracticeHistory() {
+function rememberBrowserScreen(name) {
   const history = window.history;
-  if (!history?.pushState || window.Capacitor?.isNativePlatform?.()) return;
-  if (!history.state?.japaneseCardsPractice) {
-    history.pushState({ ...history.state, japaneseCardsPractice: true }, "");
+  if (!history?.pushState || !history.replaceState || window.Capacitor?.isNativePlatform?.() || restoringBrowserScreen) return;
+  if (window.JapaneseCardsTutorial?.active && name !== "practice") return;
+  if (!browserScreens.length) {
+    browserScreens.push({ name: "home" });
+    history.replaceState({
+      ...history.state, japaneseCardsScreen: { session: browserScreenSession, index: 0 }, japaneseCardsPractice: false,
+    }, "");
   }
-  practiceHistoryActive = true;
+  if (browserScreens[browserScreenIndex].name === name) return;
+  if (browserScreens[browserScreenIndex - 1]?.name === name) {
+    browserScreenIndex -= 1;
+    history.back();
+    return;
+  }
+  const route = { name };
+  if (name === "add") {
+    route.card = editingCardIndex === null ? null : cards[editingCardIndex];
+    route.deckId = activeDeckId;
+  }
+  if (name === "defaults" || name === "clear" || name === "export" || name === "defaultConfirm") {
+    route.returnScreen = deckFeatureReturnScreen;
+  }
+  if (name === "defaultConfirm") {
+    route.deck = pendingDefaultDeck;
+    route.trigger = pendingDefaultDeckTrigger;
+  }
+  if (name === "practice") route.attempts = attemptGrades;
+  browserScreenIndex += 1;
+  browserScreens.splice(browserScreenIndex, browserScreens.length, route);
+  history.pushState({
+    ...history.state, japaneseCardsScreen: { session: browserScreenSession, index: browserScreenIndex },
+    japaneseCardsPractice: name === "practice",
+  }, "");
 }
 
-function clearPracticeHistory() {
-  if (!practiceHistoryActive) return;
-  practiceHistoryActive = false;
-  if (window.history.state?.japaneseCardsPractice) {
-    closingPracticeHistory = true;
-    window.history.back();
+function restoreBrowserScreen(route) {
+  const language = window.JapaneseCardsLanguageNavigation;
+  closeDeckMenu();
+  if (route.name === "language") {
+    language?.chooseFromSettings();
+    return;
+  }
+  if (language?.isSelectorVisible()) language.backFromSelector(true);
+  if (!screens.add.hidden && route.name === formReturnScreen) {
+    cancelCardForm();
+    return;
+  }
+  if (!screens.defaultConfirm.hidden && route.name === "defaults") {
+    cancelDefaultDeckLoad();
+    return;
+  }
+  if (route.returnScreen) deckFeatureReturnScreen = route.returnScreen;
+  if (route.name === "add") {
+    if (!route.card) startAddingWord();
+    else {
+      const index = route.deckId === activeDeckId
+        ? cards.findIndex((card) => card === route.card || (route.card.id && card.id === route.card.id))
+        : -1;
+      if (index >= 0) startEditingCard(index);
+      else {
+        route.name = "deck";
+        showScreen("deck");
+      }
+    }
+  } else if (route.name === "defaultConfirm" && route.deck) {
+    requestDefaultDeckLoad(route.deck, route.trigger?.isConnected ? route.trigger : null);
+  } else if (route.name === "practice" && (route.attempts !== attemptGrades || practicePhase !== "summary")) {
+    if (cards.length) {
+      startPractice();
+      route.attempts = attemptGrades;
+    } else {
+      route.name = "home";
+      window.history.replaceState({ ...window.history.state, japaneseCardsPractice: false }, "");
+      showScreen("home");
+    }
+  } else {
+    showScreen(route.name);
   }
 }
 
 window.addEventListener("popstate", (event) => {
-  if (closingPracticeHistory) {
-    closingPracticeHistory = false;
-  } else if (practiceHistoryActive && !event.state?.japaneseCardsPractice) {
+  const state = event.state?.japaneseCardsScreen;
+  if (state?.session !== browserScreenSession || state.index === browserScreenIndex) return;
+  const route = browserScreens[state.index];
+  if (!route) return;
+  const blocked = resetInProgress || practiceMenuFade || pendingConfirmation || overwriteDialog.open
+    || practiceExitDialog.open || !wordTranslationPopup.hidden
+    || (!screens.defaultConfirm.hidden && defaultDeckLoadInProgress)
+    || (!screens.export.hidden && exportInProgress)
+    || (!screens.practice.hidden && practicePhase !== "summary")
+    || window.JapaneseCardsTutorial?.active;
+  if (blocked) {
+    window.history.go(browserScreenIndex - state.index);
     window.JapaneseCardsHandleBack();
+    return;
   }
-  if (practiceHistoryActive) markPracticeHistory();
+  browserScreenIndex = state.index;
+  restoringBrowserScreen = true;
+  try {
+    restoreBrowserScreen(route);
+  } finally {
+    restoringBrowserScreen = false;
+  }
 });
+
+window.addEventListener("japanese-cards:language-opened", () => rememberBrowserScreen("language"));
 
 function leavePractice() {
   const tutorial = window.JapaneseCardsTutorial;
@@ -1649,7 +1735,6 @@ function startPractice() {
   answerRevealed = false;
   practicePhase = "guessing";
   attemptGrades = Array.from({ length: practiceTarget }, () => null);
-  markPracticeHistory();
   showScreen("practice");
   window.JapaneseCardsTutorial?.onPracticeStart?.();
   renderPracticeCard();

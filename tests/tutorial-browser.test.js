@@ -465,6 +465,57 @@ test("touch grades both directions and sweeps hidden translations in the results
   ]);
 });
 
+for (const pwa of [false, true]) {
+  test(`${pwa ? "PWA" : "web app"} Back and Forward traverse visited screens`, { skip: !chromium }, async t => {
+    const page = await session(t, { language: "en", seen: true, saved: true, mobile: pwa });
+    page.setDefaultTimeout(6000);
+    if (pwa) await page.goto(`${origin}/android-pwa/index.html`);
+    const app = pwa ? page.frameLocator("iframe") : page;
+    const back = () => pwa ? page.evaluate(() => history.back()) : page.goBack();
+    const forward = () => pwa ? page.evaluate(() => history.forward()) : page.goForward();
+
+    await app.locator("#settings-button").click();
+    await app.locator("#about-button").click();
+    await app.locator("#about-screen").waitFor();
+    await back();
+    await app.locator("#settings-screen").waitFor();
+    await forward();
+    await app.locator("#about-screen").waitFor();
+    await back();
+
+    await app.locator("#language-back-button").click();
+    await app.locator("#language-gate").waitFor();
+    await back();
+    await app.locator("#language-gate").waitFor({ state: "hidden" });
+    await app.locator("#settings-screen").waitFor();
+    await forward();
+    await app.locator("#language-gate").waitFor();
+    await back();
+    await app.locator("#settings-screen").waitFor();
+    await back();
+    await app.locator("#home-screen").waitFor();
+
+    await app.locator("#add-button").click();
+    await app.locator("#deck-screen").waitFor();
+    await back();
+    await app.locator("#home-screen").waitFor();
+    await forward();
+    await app.locator("#deck-screen").waitFor();
+
+    const deckTools = app.locator("#deck-tools-button");
+    if (await deckTools.getAttribute("aria-expanded") === "false") await deckTools.press("Enter");
+    await app.locator("#import-action").click();
+    await app.locator("#default-deck-list button").first().click();
+    await app.locator("#default-deck-confirm-screen").waitFor();
+    const description = await app.locator("#default-deck-confirm-description").textContent();
+    await back();
+    await app.locator("#default-decks-screen").waitFor();
+    await forward();
+    await app.locator("#default-deck-confirm-screen").waitFor();
+    assert.equal(await app.locator("#default-deck-confirm-description").textContent(), description);
+  });
+}
+
 test("browser Back and Escape ask before ending a practice session", { skip: !chromium }, async t => {
   const page = await session(t, { language: "en", seen: true, saved: true });
   const card = page.locator("#flashcard");

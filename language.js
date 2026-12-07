@@ -13,6 +13,7 @@
   const nativePrompt = window.prompt.bind(window);
   let translationObserver = null;
   let transitionInProgress = false;
+  let selectorOpeningTimer = null;
   let gateCanReturnToApp = false;
   let hasEnteredApp = false;
 
@@ -425,17 +426,24 @@
     gate.classList.remove("is-leaving");
     gate.classList.add("is-returning");
     app.classList.add("is-leaving-app");
-    window.setTimeout(() => {
+    selectorOpeningTimer = window.setTimeout(() => {
       app.hidden = true;
       app.classList.remove("is-leaving-app");
       gate.classList.remove("is-returning");
+      selectorOpeningTimer = null;
       transitionInProgress = false;
     }, 240);
+    if (canReturnToApp) window.dispatchEvent(new Event("japanese-cards:language-opened"));
   }
 
-  function returnToAppFromLanguageSelector() {
-    if (transitionInProgress) return true;
-    if (!gateCanReturnToApp) return false;
+  function returnToAppFromLanguageSelector(fromHistory = false) {
+    if (transitionInProgress && fromHistory !== true) return true;
+    if (!gateCanReturnToApp) return transitionInProgress;
+    if (selectorOpeningTimer !== null) {
+      window.clearTimeout(selectorOpeningTimer);
+      selectorOpeningTimer = null;
+      transitionInProgress = false;
+    }
     gateCanReturnToApp = false;
     gate.hidden = true;
     gate.classList.remove("is-leaving", "is-returning");
