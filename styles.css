@@ -359,7 +359,7 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .word-list { display: flex; flex: 1; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; margin-top: 22px; padding: 2px 8px 20px 2px; }
 .deck-add-heading { margin: 24px 0 -10px; color: #485143; font-size: 17px; }
 .word-row { display: grid; flex: 0 0 auto; grid-template-columns: minmax(0, 1fr) 44px; align-items: stretch; gap: 12px; border: 1px solid #e3e2d9; border-radius: 13px; background: #fff; padding: 12px; }
-.word-row[data-card-index] { position: relative; }
+.word-row[data-card-index] { position: relative; padding-inline-start: 1.25cm; }
 .word-row.is-updated { animation: edited-entry-blip 2s ease-in both; }
 @supports (animation-timing-function: linear(0, 1)) {
   .word-row.is-updated { animation-timing-function: linear(0 0%, .015 10%, .047 25%, .106 40%, .201 60%, .466 80%, .687 90%, 1 100%); }

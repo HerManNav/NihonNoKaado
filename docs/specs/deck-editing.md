@@ -2,7 +2,7 @@
 
 ## Entry surfaces
 
-The current-deck list renders an inline entry row above existing cards. Tap or click a saved card to edit it, or focus it and press Enter or Space. Each card has a separate Remove button with a centered trash icon on the right. Cards show romaji, hiragana, and meanings. Inline save prepends a new card; the separate add form appends a new card. Both allow multiple meanings, each with its own three example fields. On web and Android, the separate form's Add another meaning button appends and focuses a blank meaning in both add and edit modes. Save waits for pending suggestions/annotation, then rejects stale results if the form changed or was left. Storage failures show feedback and prevent replacing current in-memory cards with an unsaved result.
+The current-deck list renders an inline entry row above existing cards. Tap or click a saved card to edit it, or focus it and press Enter or Space. Each card has a separate Remove button with a centered trash icon on the right. Saved cards display romaji, hiragana, and meanings with a 1.25 cm left inset. Inline save prepends a new card; the separate add form appends a new card. Both allow multiple meanings, each with its own three example fields. On web and Android, the separate form's Add another meaning button appends and focuses a blank meaning in both add and edit modes. Save waits for pending suggestions/annotation, then rejects stale results if the form changed or was left. Storage failures show feedback and prevent replacing current in-memory cards with an unsaved result.
 
 Romaji edits auto-fill hiragana until manually edited, unless the reading is empty. Saved readings compact whitespace. Clearing the Japanese input or pressing Escape there clears dependent meaning/example fields. Editing preserves unchanged token annotations; changed examples are analyzed again. Separate-form save/cancel returns to the prior screen and restores deck scroll/card position. Successful add resets entry fields and returns focus to Japanese input.
 
@@ -27,4 +27,4 @@ Example locking, cycling, corrections, and async guards are specified in [exampl
 
 ## Evidence
 
-`tests/deck-inline-entry.test.js`, `tests/deck-search.test.js`, `tests/deck-core.test.js`, `tests/card-form-reset.test.js`, `tests/edit-return-position.test.js`, `tests/deck-menu-hover.test.js`, `tests/example-workflow.test.js`. The browser test in `tests/tutorial-browser.test.js` covers card activation and the position, centering, and separate action of the trash button on desktop and touch layouts.
+`tests/deck-inline-entry.test.js`, `tests/deck-search.test.js`, `tests/deck-core.test.js`, `tests/card-form-reset.test.js`, `tests/edit-return-position.test.js`, `tests/deck-menu-hover.test.js`, `tests/example-workflow.test.js`. The browser test in `tests/tutorial-browser.test.js` covers card activation, the text inset, and the position, centering, and separate action of the trash button on desktop and touch layouts.

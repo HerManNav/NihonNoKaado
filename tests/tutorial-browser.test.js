@@ -142,7 +142,7 @@ async function tip(page, number, { introEnd = false } = {}) {
   if (number >= 10 && number <= 12) assert.equal(geometry.menuCovered, false, "All deck menu labels remain uncovered");
 }
 
-test("saved cards open the editor and show a centered trash button at the right", { skip: !chromium }, async t => {
+test("saved cards have inset text, open the editor, and show a centered trash button at the right", { skip: !chromium }, async t => {
   for (const mobile of [false, true]) {
     const page = await session(t, { language: "en", seen: true, saved: true, mobile });
     const activate = locator => mobile ? locator.tap() : locator.click();
@@ -153,6 +153,16 @@ test("saved cards open the editor and show a centered trash button at the right"
     const cancel = page.locator("#cancel-edit-button");
     const word = page.locator("#japanese-word");
     assert.equal(await edit.textContent(), "");
+    const spacing = await row.evaluate(card => {
+      const left = card.getBoundingClientRect().left;
+      const expected = 1.25 * 96 / 2.54 + parseFloat(getComputedStyle(card).borderInlineStartWidth);
+      return {
+        inset: [".word-details strong", ".hiragana-subtext", ".word-details p"].every(selector =>
+          Math.abs(card.querySelector(selector).getBoundingClientRect().left - left - expected) < 1),
+        inlinePadding: parseFloat(getComputedStyle(document.querySelector(".deck-entry-row")).paddingInlineStart),
+      };
+    });
+    assert.deepEqual(spacing, { inset: true, inlinePadding: 12 });
     const trash = await remove.evaluate(button => {
       const bounds = button.getBoundingClientRect();
       const row = button.closest(".word-row");
