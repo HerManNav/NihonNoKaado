@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, readFile, realpath, rm } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,6 +47,10 @@ await Promise.all(runtimeDecks.map(async (file) => {
 }));
 
 if (browserBundle) {
+  // Cloudflare serves the policy at /privacy; the bundled Android app uses /privacy.html.
+  const termsPath = path.join(webDirectory, "terms.html");
+  const terms = await readFile(termsPath, "utf8");
+  await writeFile(termsPath, terms.replaceAll('href="/privacy.html"', 'href="/privacy"'));
   await copyFile(path.join(sourceDirectory, "about.html"), path.join(webDirectory, "about.html"));
   const pwaDirectory = path.join(webDirectory, "android-pwa");
   const pwaFiles = ["index.html", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];

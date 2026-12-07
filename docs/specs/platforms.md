@@ -4,6 +4,8 @@
 
 Serve repository root over HTTP, then open `index.html`; direct filesystem opening cannot fetch runtime JSON correctly. Root frontend has no build step. `index.html` script order must expose core/lookup/search/suggestion globals before `app.js` uses them. Browser tabs for the main app and PWA wrapper use the transparent Kana Stack favicon. `favicon.js` selects the beveled variant when the browser reports a light color scheme and updates the icon when that preference changes. Export is a browser JSON download. Browser storage is scoped to origin; changing server origin can appear to lose saved cards/history.
 
+The Cloudflare browser build sets both Terms of Service links to the Privacy Policy to `/privacy`. The Android bundle links to its local `/privacy.html`.
+
 ## PWA
 
 `android-pwa/index.html` displays `../index.html` in an iframe and registers `sw.js` with `./` scope. The manifest provides standard and maskable Kana Stack icons. `sw.js` currently uses `japanese-cards-pwa-v105` and precaches the icons, wrapper/runtime (including the sync client and merge core), catalog/index, and 50/100-card English/Spanish decks. It does not precache the large lookup or all example parts.
