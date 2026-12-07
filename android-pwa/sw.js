@@ -1,4 +1,4 @@
-const CACHE_NAME = "japanese-cards-pwa-v111";
+const CACHE_NAME = "japanese-cards-pwa-v112";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const APP_FILES = [
   "../favicon-cards-light-v2.png",
   "../favicon.js",
   "../styles.css",
+  "../android-app/android/app/src/main/res/drawable-xxxhdpi/launch_wordmark.png",
   "../yuji-syuku.woff2",
   "../app.js",
   "../export-storage.js",

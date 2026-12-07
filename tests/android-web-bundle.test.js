@@ -32,10 +32,13 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     write('decks/unused.json','obsolete');
     write('android-app/www/decks/source-data/old-source.json','stale source');
     write('android-app/www/decks/example-suggestions/part-999.json','stale part');
+    write('android-app/www/launch_wordmark.png','stale wordmark path');
     execFileSync(process.execPath,[path.join(directory,'android-app/scripts/copy-web.mjs')],{encoding:'utf8'});
     for (const file of shared) assert.deepEqual(fs.readFileSync(path.join(directory,'android-app/www',file)),fs.readFileSync(path.join(root,file)));
-    assert.deepEqual(fs.readFileSync(path.join(directory, 'android-app/www/launch_wordmark.png')), wordmark);
-    assert.match(fs.readFileSync(path.join(directory, 'android-app/www/styles.css'), 'utf8'), /\.native-app #app-title \{[^}]*url\("launch_wordmark\.png"\)/);
+    assert.deepEqual(fs.readFileSync(path.join(directory, 'android-app/www', wordmarkPath)), wordmark);
+    assert.equal(fs.existsSync(path.join(directory, 'android-app/www/launch_wordmark.png')), false);
+    assert.ok(fs.readFileSync(path.join(directory, 'android-app/www/index.html'), 'utf8')
+      .includes(`<h1 id="app-title"><img src="${wordmarkPath}" alt="NihonNoKaado"`));
     for (const file of Object.keys(fixtures)) assert.deepEqual(fs.readFileSync(path.join(directory,'android-app/www/decks',file)),fs.readFileSync(path.join(directory,'decks',file)));
     for (const file of ['source-data','unused.json','example-suggestions/part-999.json']) assert.equal(fs.existsSync(path.join(directory,'android-app/www/decks',file)),false,file);
     const pwa = ['index.html','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','icon-maskable-512.png'];
@@ -53,7 +56,7 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     for (const file of pwa) assert.deepEqual(fs.readFileSync(path.join(browserBundle,'android-pwa',file)),fs.readFileSync(path.join(root,'android-pwa',file)));
     assert.deepEqual(fs.readFileSync(path.join(browserBundle,'about.html')),fs.readFileSync(path.join(root,'about.html')));
     assert.equal(fs.existsSync(path.join(browserBundle,'retired.js')),false);
-    assert.equal(fs.existsSync(path.join(browserBundle, 'launch_wordmark.png')), false);
+    assert.deepEqual(fs.readFileSync(path.join(browserBundle, wordmarkPath)), wordmark);
   } finally {
     fs.rmSync(directory,{recursive:true,force:true});
   }

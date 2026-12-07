@@ -26,12 +26,11 @@ await Promise.all(sharedFiles.map((file) => copyFile(
   path.join(sourceDirectory, file),
   path.join(webDirectory, file),
 )));
-if (!browserBundle) {
-  await copyFile(
-    path.join(projectDirectory, "android/app/src/main/res/drawable-xxxhdpi/launch_wordmark.png"),
-    path.join(webDirectory, "launch_wordmark.png"),
-  );
-}
+const wordmarkPath = "android-app/android/app/src/main/res/drawable-xxxhdpi/launch_wordmark.png";
+const bundledWordmark = path.join(webDirectory, wordmarkPath);
+await rm(path.join(webDirectory, "launch_wordmark.png"), { force: true });
+await mkdir(path.dirname(bundledWordmark), { recursive: true });
+await copyFile(path.join(sourceDirectory, wordmarkPath), bundledWordmark);
 // Source archives are for maintenance only; ship the files the app can fetch.
 const deckDirectory = path.join(sourceDirectory, "decks");
 const catalog = JSON.parse(await readFile(path.join(deckDirectory, "manifest.json"), "utf8"));
