@@ -30,7 +30,7 @@ function harness({transition=true,listTop=430,pageTop=870,lastTop=999}={}) {
     hiraganaManuallyEdited:false,formTitle:{},formSubmitButton:{},cancelEditButton:{},backToLearningButton:{},enterHint:{},
     resetMeaningInputs:()=>{},romajiToHiragana:()=>'',compactHiragana:value=>value,
     renderDeckList:index=>{assert.equal(screens.deck.hidden,false,'deck must be visible before rendering');renders.push(index);wordList.scrollTop=0;},
-    requestAnimationFrame:fn=>frames.push(fn),practiceMenuFade:null,clearPracticeHistory:()=>{},
+    requestAnimationFrame:fn=>frames.push(fn),practiceMenuFade:null,practiceExitDialog:{open:false},clearPracticeHistory:()=>{},
     cancelPracticeTimers:()=>{},hideWordTranslationPopup:()=>{},
     updateDeckCount:()=>{},renderAddDeckMatches:()=>{},wordPopupBlocksCardAdvance:false,deckSync:null,
     waitForExampleSuggestions:async()=>{},exampleFormSignature:()=> 'unchanged',

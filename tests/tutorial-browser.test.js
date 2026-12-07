@@ -142,6 +142,32 @@ async function tip(page, number, { introEnd = false } = {}) {
   if (number >= 10 && number <= 12) assert.equal(geometry.menuCovered, false, "All deck menu labels remain uncovered");
 }
 
+test("saved cards open the editor by click, tap or keyboard and keep Remove separate", { skip: !chromium }, async t => {
+  for (const mobile of [false, true]) {
+    const page = await session(t, { language: "en", seen: true, saved: true, mobile });
+    const activate = locator => mobile ? locator.tap() : locator.click();
+    await activate(page.locator("#add-button"));
+    const row = page.locator(".word-row[data-card-index]").first();
+    const edit = row.getByRole("button", { name: "Edit neko" });
+    const cancel = page.locator("#cancel-edit-button");
+    const word = page.locator("#japanese-word");
+    assert.equal(await edit.textContent(), "");
+    await activate(row);
+    await word.waitFor();
+    assert.equal(await word.inputValue(), "neko");
+    await activate(cancel);
+    await edit.waitFor();
+    assert.equal(await edit.evaluate(node => document.activeElement === node), true);
+    await edit.press("Enter");
+    await word.waitFor();
+    assert.equal(await word.inputValue(), "neko");
+    await activate(cancel);
+    await activate(row.getByRole("button", { name: "Remove neko" }));
+    await row.waitFor({ state: "detached" });
+    assert.equal(await page.locator("#add-screen").isHidden(), true);
+  }
+});
+
 async function next(page, number) {
   await page.locator("#tutorial-next").click();
   await tip(page, number);

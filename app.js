@@ -1231,7 +1231,6 @@ function renderDeckList(highlightIndex = -1) {
     const editButton = document.createElement("button");
     editButton.className = "edit-word-button";
     editButton.type = "button";
-    editButton.textContent = "Edit";
     editButton.setAttribute("aria-label", `Edit ${card.japanese}`);
     editButton.addEventListener("click", () => startEditingCard(index));
 

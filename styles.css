@@ -358,17 +358,18 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .default-deck-confirm-status { min-height: 20px; margin: 12px 0 0; color: #77796f; font-size: 13px; line-height: 1.5; }
 .word-list { display: flex; flex: 1; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; margin-top: 22px; padding: 2px 8px 20px 2px; }
 .deck-add-heading { margin: 24px 0 -10px; color: #485143; font-size: 17px; }
-.word-row { display: grid; flex: 0 0 auto; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: stretch; gap: 12px; border: 1px solid #e3e2d9; border-radius: 13px; background: #fff; padding: 12px; }
+.word-row { display: grid; flex: 0 0 auto; grid-template-columns: 42px minmax(0, 1fr); align-items: stretch; gap: 12px; border: 1px solid #e3e2d9; border-radius: 13px; background: #fff; padding: 12px; }
+.word-row[data-card-index] { position: relative; }
 .word-row.is-updated { animation: edited-entry-blip 2s ease-in both; }
 @supports (animation-timing-function: linear(0, 1)) {
   .word-row.is-updated { animation-timing-function: linear(0 0%, .015 10%, .047 25%, .106 40%, .201 60%, .466 80%, .687 90%, 1 100%); }
 }
 @keyframes edited-entry-blip { 0% { background: #dcebd6; border-color: #94aa8b; } 100% { background: #fff; border-color: #e3e2d9; } }
-.remove-word-button { align-self: center; width: 34px; height: 34px; border: 1px solid #ead5d2; border-radius: 50%; background: #fff8f7; color: #a93e38; font-size: 21px; line-height: 1; }
+.remove-word-button { position: relative; z-index: 1; align-self: center; width: 34px; height: 34px; border: 1px solid #ead5d2; border-radius: 50%; background: #fff8f7; color: #a93e38; font-size: 21px; line-height: 1; }
 .remove-word-button:hover { background: #fbe9e7; border-color: #d8aaa5; }
 .remove-word-button:focus-visible { outline: 3px solid #a93e3850; outline-offset: 2px; }
-.edit-word-button { align-self: center; min-height: 34px; padding: 0 12px; border: 1px solid #deded5; border-radius: 999px; background: #fff; color: #485143; font-size: 13px; font-weight: 650; }
-.edit-word-button:hover { background: #f0f1eb; border-color: #c8c9bd; }
+.edit-word-button { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; }
+@media (hover: hover) { .word-row:has(.edit-word-button:hover) { border-color: #c8c9bd; } }
 .edit-word-button:focus-visible { outline: 3px solid #797d6450; outline-offset: 2px; }
 .word-details { min-width: 0; padding-top: 1px; }
 .deck-search-match { background: #f3df9b; color: inherit; border-radius: 2px; padding: 0; }
