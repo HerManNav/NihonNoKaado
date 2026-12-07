@@ -19,12 +19,16 @@
     </style>
 
 
-    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+    <style name="AppTheme.NoActionBarLaunch.Base" parent="Theme.SplashScreen">
         <item name="android:windowBackground">#f7f6f2</item>
         <item name="windowSplashScreenBackground">#f7f6f2</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/launch_kana_stack</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
         <item name="android:statusBarColor">#f7f6f2</item>
         <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBarLaunch.Base">
+        <item name="android:windowBackground">@drawable/launch_window</item>
     </style>
 </resources>

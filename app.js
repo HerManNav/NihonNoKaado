@@ -159,9 +159,9 @@ const correctDropZone = document.querySelector("#correctly-guessed-button");
 const laterDropZone = document.querySelector("#remember-later-button");
 const practiceFinale = document.querySelector("#practice-finale");
 const practiceSummary = document.querySelector("#practice-summary");
+const practiceConfetti = document.querySelector("#practice-confetti");
 const summaryBackButton = document.querySelector("#summary-back-button");
 const summaryCorrect = document.querySelector("#summary-correct");
-const summaryTranslationHint = document.querySelector("#summary-translation-hint");
 const summaryMissedList = document.querySelector("#summary-missed-list");
 const practiceAnnouncement = document.querySelector("#practice-announcement");
 const swipeRevealHint = document.querySelector("#swipe-reveal-hint");
@@ -1911,6 +1911,7 @@ function cancelPracticeTimers() {
   practiceAdvanceTimer = null;
   practiceAdvanceAfterExitDialog = null;
   practiceFinale.hidden = true;
+  practiceConfetti.replaceChildren();
   flashcardDrag = null;
   summaryTouch = null;
 }
@@ -2024,10 +2025,61 @@ function finishPracticeAdvance(entranceAnimation = "is-swipe-enter-from-right") 
 
 function pickPracticeFinishLabel() {
   const labels = [
-    "Let's go!", "So good!", "Tasty!", "Dance dance dance!", "Nothing will stop me! 💪",
-    "Look at me go!", "On a roll!", "That felt good!", "Keep it rolling!", "More, please!",
+    ["Let's go!", "🚄"], ["So good!", "✨"], ["Tasty!", "🍡"], ["Dance dance dance!", "🪩"],
+    ["Nothing will stop me! 💪", ""], ["Look at me go!", "🪁"], ["On a roll!", "🍣"],
+    ["That felt good!", "🌸"], ["Keep it rolling!", "🎲"], ["More, please!", "🍵"],
   ];
   return labels[Math.floor(Math.random() * labels.length)];
+}
+
+function playPracticeConfetti() {
+  if (prefersReducedPracticeMotion() || !practiceConfetti.animate) return;
+  const colors = ["#537253", "#95a445", "#d5981b", "#db6154", "#b56393", "#458f92"];
+  const origins = [[17, 26], [82, 36], [51, 15], [20, 67], [80, 72], [39, 43], [83, 16], [15, 85], [59, 83]];
+  origins.forEach(([left, top], burstIndex) => {
+    const delay = burstIndex * 115;
+    const burst = document.createElement("div");
+    burst.className = "confetti-burst";
+    burst.style.left = `${left}%`;
+    burst.style.top = `${top}%`;
+    burst.style.color = colors[burstIndex % colors.length];
+    practiceConfetti.append(burst);
+
+    const ring = document.createElement("span");
+    ring.className = "confetti-ring";
+    burst.append(ring);
+    ring.animate([
+      { transform: "scale(.2)", opacity: 0 },
+      { offset: .16, opacity: .75 },
+      { transform: "scale(3.2)", opacity: 0 },
+    ], { delay, duration: 620, fill: "both", easing: "ease-out" });
+
+    const rotation = Math.random() * Math.PI * 2;
+    for (let index = 0; index < 16; index += 1) {
+      const piece = document.createElement("span");
+      piece.className = "confetti-piece";
+      piece.style.backgroundColor = colors[(burstIndex + index) % colors.length];
+      burst.append(piece);
+      const angle = rotation + (index + Math.random() * .65) * Math.PI / 8;
+      const distance = 7 + Math.random() * 16;
+      const x = Math.cos(angle) * distance;
+      const y = Math.sin(angle) * distance;
+      const spin = (180 + Math.random() * 450) * (index % 2 === 0 ? 1 : -1);
+      piece.animate([
+        { transform: "translate(0, 0) rotate(0deg) scale(.3)", opacity: 0, easing: "cubic-bezier(.13,.62,.28,1)" },
+        { offset: .12, opacity: 1 },
+        { offset: .5, transform: `translate(${x}vmin, ${y}vmin) rotate(${spin / 2}deg)`, opacity: .95 },
+        { transform: `translate(${x * 1.18}vmin, ${y * 1.18 + 10}vmin) rotate(${spin}deg) scale(.45)`, opacity: 0 },
+      ], { delay, duration: 920 + Math.random() * 470, fill: "both" });
+    }
+
+    const lifetime = burst.animate([
+      { opacity: 1 },
+      { offset: .65, opacity: 1 },
+      { opacity: 0 },
+    ], { delay, duration: 1450 });
+    lifetime.onfinish = () => burst.remove();
+  });
 }
 
 function renderPracticeSummary() {
@@ -2037,10 +2089,17 @@ function renderPracticeSummary() {
   practicePhase = "summary";
   const correct = attemptGrades.filter((grade) => grade === "correct").length;
   summaryCorrect.textContent = `${correct} / ${practiceTarget} correct`;
-  summaryBackButton.textContent = pickPracticeFinishLabel();
+  const [finishLabel, finishIcon] = pickPracticeFinishLabel();
+  summaryBackButton.textContent = finishLabel;
+  if (finishIcon) {
+    const icon = document.createElement("span");
+    icon.className = "summary-return-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = finishIcon;
+    summaryBackButton.append(icon);
+  }
   summaryMissedList.replaceChildren();
   const missed = attemptGrades.flatMap((grade, index) => grade === "incorrect" ? [{ entry: practiceDeck[index], index }] : []);
-  summaryTranslationHint.hidden = missed.length === 0;
   if (!missed.length) {
     const item = document.createElement("li");
     item.textContent = "No failed cards.";
@@ -2073,7 +2132,9 @@ function renderPracticeSummary() {
   screens.practice.classList.add("is-summary");
   practiceSummary.hidden = false;
   summaryMissedList.scrollTop = 0;
-  navigator.vibrate?.(180);
+  const perfect = practiceTarget > 0 && correct === practiceTarget && missed.length === 0;
+  navigator.vibrate?.(perfect ? [210, 75, 135, 85, 360] : 180);
+  if (perfect) playPracticeConfetti();
   window.JapaneseCardsTutorial?.onPracticeSummary?.();
 }
 

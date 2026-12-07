@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="#f7f6f2" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/launch_kana_stack"
+        android:width="288dp" android:height="288dp" android:gravity="center" />
+    <item android:drawable="@drawable/launch_wordmark"
+        android:width="200dp" android:height="80dp" android:gravity="bottom|center_horizontal"
+        android:bottom="12dp" />
+</layer-list>

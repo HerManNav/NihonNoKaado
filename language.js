@@ -67,7 +67,6 @@
     "Session complete": "Sesión completada",
     "Failed cards": "Tarjetas falladas",
     "No failed cards.": "No hay tarjetas falladas.",
-    "Tap a word to show or hide its translation.": "Toca una palabra para mostrar u ocultar su traducción.",
     "I got it!": "¡Acerté!",
     "Remind me later": "Recordármelo más tarde",
     "Back to main": "Volver al inicio",

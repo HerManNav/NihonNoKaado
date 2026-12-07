@@ -17,7 +17,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .language-panel { position: relative; z-index: 1; width: min(100%, 440px); padding: 42px 38px 30px; border: 1px solid #e8e7de; border-radius: 24px; background: #ffffffd9; box-shadow: 0 24px 70px #33392c12, 0 3px 12px #33392c08; text-align: center; backdrop-filter: blur(10px); transform: translateY(-42px); }
 .language-selector-back { position: absolute; z-index: 3; top: max(20px, env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); }
 .language-mark { display: grid; width: 54px; height: 54px; place-items: center; margin: 0 auto 23px; border: 1px solid #e4e5dc; border-radius: 17px; background: #f3f5ef; color: #465242; font-family: "Noto Serif JP", "Yu Mincho", serif; font-size: 28px; box-shadow: inset 0 0 0 5px #ffffffb8; }
-.language-panel .eyebrow { margin-bottom: 12px; }
+.language-wordmark { margin: 0; font-size: clamp(26px, 8.5vw, 36px); line-height: 1.12; }
 .language-intro { margin: 13px 0 28px; color: #77796f; font-size: 15px; }
 .language-options { display: grid; gap: 11px; }
 .language-option { display: grid; grid-template-columns: 42px 1fr 24px; align-items: center; gap: 13px; width: 100%; min-height: 76px; padding: 12px 16px; border: 1px solid #e4e4db; border-radius: 14px; background: #fff; color: #30392f; text-align: left; transition: transform .16s ease, border-color .16s ease, background .16s ease, box-shadow .16s ease; }
@@ -61,7 +61,16 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 @keyframes screen-transition-out { to { opacity: 0; transform: translateY(-5px); } }
 @keyframes screen-transition-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 .home-screen { display: grid; place-items: center; position: relative; }
-.home-content { width: min(100%, 380px); padding-bottom: 64px; text-align: center; display: flex; align-items: center; flex-direction: column; }
+.home-content { position: relative; width: min(100%, 380px); padding-bottom: 64px; text-align: center; display: flex; align-items: center; flex-direction: column; }
+@font-face { font-family: "Yuji Syuku"; src: url("yuji-syuku.woff2") format("woff2"); font-display: swap; }
+.brand-wordmark { color: #30392f; font-family: "Yuji Syuku", Georgia, serif; font-weight: 400; letter-spacing: -.045em; }
+#app-title { margin-bottom: 20px; font-size: clamp(34px, 10.4vw, 56px); line-height: 1.12; }
+.home-hiragana { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: #737e58; font: 400 clamp(72px, 25vw, 176px)/1 "Yuji Syuku", serif; opacity: .14; }
+.home-hiragana span { position: absolute; white-space: nowrap; }
+.home-hiragana span:nth-child(1) { top: 6%; left: -5%; transform: rotate(-17deg); }
+.home-hiragana span:nth-child(2) { top: 11%; right: -9%; transform: rotate(12deg); }
+.home-hiragana span:nth-child(3) { bottom: 5%; left: -13%; transform: rotate(-13deg); }
+.home-hiragana span:nth-child(4) { bottom: 7%; right: 2%; transform: rotate(18deg); }
 .home-setting-group { display: flex; flex-direction: column; align-items: center; width: 100%; }
 .home-setting-group > .field-label { align-self: center; }
 .eyebrow { color: #77796f; font-size: 11px; font-weight: 700; letter-spacing: .16em; margin: 0 0 12px; }
@@ -121,6 +130,7 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .tutorial-tooltip { position: fixed; display: flex; flex-direction: column; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid #d4dacb; border-radius: 12px; background: #fffffc; color: #30392f; box-shadow: 0 8px 24px #17251425; }
 .tutorial-tip-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .tutorial-tooltip h2 { margin: 0 0 8px; font-size: 16px; line-height: 1.25; }
+.tutorial-tooltip .brand-wordmark { font-size: clamp(23px, 7vw, 32px); line-height: 1.12; }
 .tutorial-tooltip p { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
 .tutorial-tooltip .text-button { padding: 4px 0; font-size: 12px; }
 .tutorial-tooltip.is-welcome h2, .tutorial-tooltip.is-welcome p { text-align: center; }
@@ -237,8 +247,15 @@ html:not(.native-app) .add-button::before { content: ""; position: absolute; ins
 .summary-correct { margin: 10px 0; color: #31472d; font-size: clamp(28px, 7vw, 42px); font-weight: 750; }
 #summary-failed-cards { display: flex; flex-direction: column; width: 100%; min-height: 0; }
 #summary-missed-title { margin: 12px 0 4px; }
-#summary-translation-hint { margin: 0 0 4px; }
 #summary-back-button { flex: none; }
+.summary-return-icon { display: inline-block; margin-inline-start: .45em; }
+.practice-confetti { position: fixed; z-index: 9; inset: 0; overflow: hidden; pointer-events: none; }
+.confetti-burst { position: absolute; }
+.confetti-ring { position: absolute; width: 34px; height: 34px; margin: -17px; border: 2px solid currentColor; border-radius: 50%; }
+.confetti-piece { position: absolute; width: 8px; height: 12px; margin: -4px; border-radius: 2px; }
+.confetti-piece:nth-child(4n+2) { width: 7px; height: 7px; border-radius: 50%; }
+.confetti-piece:nth-child(4n+3) { width: 4px; height: 15px; }
+.confetti-piece:nth-child(4n+4) { width: 12px; height: 12px; clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%); }
 .summary-missed-list { display: grid; gap: 8px; padding: 3px; margin: 8px 0 14px; overflow-y: auto; overscroll-behavior: contain; list-style: none; text-align: center; touch-action: pan-y; }
 .summary-missed-list li { border: 1px solid #e3e2d9; border-radius: 12px; background: #fff; padding: 12px 14px; text-align: center; }
 .summary-missed-list li[data-attempt-index] { padding: 0; }

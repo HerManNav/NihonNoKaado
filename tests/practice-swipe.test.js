@@ -46,6 +46,10 @@ class FakeElement {
   }
   getBoundingClientRect() { return this.rect; }
   setPointerCapture() {}
+  animate(frames, timing) {
+    this.animation = { frames, timing };
+    return this.animation;
+  }
 }
 
 function makeHarness() {
@@ -104,8 +108,8 @@ function makeHarness() {
     summaryCorrect: new FakeElement(),
     summaryBackButton: new FakeElement(),
     summaryMissedList: new FakeElement(),
-    summaryTranslationHint: new FakeElement(),
     practiceSummary: new FakeElement(),
+    practiceConfetti: new FakeElement(),
     practiceContent: new FakeElement(),
     practiceCardStage: new FakeElement(),
     practiceFinale: new FakeElement(),
@@ -125,7 +129,7 @@ function makeHarness() {
     "flashcardGradeThreshold", "flashcardReleaseSpeed", "commitCurrentGrade", "gradePracticeCard", "setGradeZonesEnabled",
     "schedulePracticeAdvance", "prefersReducedPracticeMotion", "transitionFlashcardSwipe", "navigateWithFlashcardSwipe",
     "advanceReview", "finishPracticeAdvance", "cancelPracticeTimers", "handleFlashcardAction", "handlePracticeGradeAction",
-    "renderPracticeSummary", "pickPracticeFinishLabel", "loadLearningStore", "saveLearningStore", "learningWeightFromStore", "commitLearning",
+    "renderPracticeSummary", "pickPracticeFinishLabel", "playPracticeConfetti", "loadLearningStore", "saveLearningStore", "learningWeightFromStore", "commitLearning",
     "migrateLearningKey",
   ].forEach((name) => vm.runInContext(functionSource(name), context));
   context.commitLearning = (_card, grade) => { context.lastCommit = { grade, deckId: context.sessionDeckId, direction: context.sessionDirection }; };
@@ -142,9 +146,9 @@ test("the session finish button can choose any of ten distinct labels", () => {
     Math.random = () => (index + .5) / 10;
     return pickPracticeFinishLabel();
   })`, context);
-  assert.equal(new Set(labels).size, 10);
-  assert.equal(labels[0], "Let's go!");
-  assert.ok(labels.includes("Nothing will stop me! 💪"));
+  assert.equal(new Set(labels.map(([label]) => label)).size, 10);
+  assert.deepEqual([...labels[0]], ["Let's go!", "🚄"]);
+  assert.ok(labels.some(([label]) => label === "Nothing will stop me! 💪"));
 });
 
 test("a left swipe on the current revealed card does not grade or advance", () => {
@@ -365,7 +369,7 @@ test("the finale delays the summary and can be cancelled by navigation", () => {
   timers.get(context.practiceAdvanceTimer).fn();
   assert.equal(context.practiceFinale.hidden, true);
   assert.equal(context.practiceSummary.hidden, false);
-  assert.equal(context.lastVibration, 180);
+  assert.deepEqual([...context.lastVibration], [210, 75, 135, 85, 360]);
 });
 
 test("Remind me later dismisses an open token popup before grading", () => {
@@ -406,6 +410,35 @@ test("summary counts grades and keeps every repeated missed attempt", () => {
   context.practiceTarget = 1;
   vm.runInContext("renderPracticeSummary()", context);
   assert.equal(context.summaryMissedList.childNodes[0].textContent, "No failed cards.");
+});
+
+test("a perfect summary celebrates, clears confetti, and honors reduced motion", () => {
+  const { context } = makeHarness();
+  context.practiceTarget = 1;
+  context.attemptGrades = ["correct"];
+  vm.runInContext("Math.random = () => .01; renderPracticeSummary()", context);
+  const bursts = context.practiceConfetti.childNodes;
+  assert.equal(bursts.length, 9);
+  assert.equal(new Set(bursts.map((burst) => `${burst.style.left},${burst.style.top}`)).size, bursts.length);
+  assert.ok(bursts.every((burst, index) => burst.animation.timing.delay === index * 115));
+  assert.ok(bursts.every((burst) => burst.childNodes.length === 17
+    && burst.childNodes.every((piece) => piece.animation.frames.at(-1).opacity === 0)));
+  assert.deepEqual([...context.lastVibration], [210, 75, 135, 85, 360]);
+  assert.equal(context.summaryBackButton.childNodes[0].textContent, "🚄");
+  assert.equal(context.summaryBackButton.childNodes[0].getAttribute("aria-hidden"), "true");
+
+  vm.runInContext("cancelPracticeTimers()", context);
+  assert.equal(context.practiceConfetti.childNodes.length, 0);
+  context.window.matchMedia = () => ({ matches: true });
+  vm.runInContext("renderPracticeSummary()", context);
+  assert.equal(context.practiceConfetti.childNodes.length, 0);
+  assert.ok(Array.isArray(context.lastVibration));
+
+  context.attemptGrades = ["incorrect"];
+  context.window.matchMedia = () => ({ matches: false });
+  vm.runInContext("renderPracticeSummary()", context);
+  assert.equal(context.practiceConfetti.childNodes.length, 0);
+  assert.equal(context.lastVibration, 180);
 });
 
 test("direction histories stay separate and Japanese key edits migrate both buckets", () => {
@@ -501,6 +534,7 @@ test("feedback layout, miss action, summary, and responsive gesture affordances 
   assert.doesNotMatch(app, /summaryDetail|incorrect · .* skipped/);
   assert.doesNotMatch(html, /summary-detail|practice-credit/);
   assert.match(html, /<h2 id="summary-missed-title">Failed cards<\/h2>/);
+  assert.doesNotMatch(html, /Tap a word to show or hide its translation/);
   assert.match(html, /<p class="subtle-text">Romaji meanings use <a href="https:\/\/www\.edrdg\.org\//);
   assert.match(language, /"Failed cards": "Tarjetas falladas"/);
   assert.match(language, /"No failed cards\.": "No hay tarjetas falladas\."/);

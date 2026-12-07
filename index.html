@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f7f6f2" />
     <title>Japanese Cards</title>
+    <link rel="preload" href="yuji-syuku.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/png" sizes="48x48" href="favicon-cards.png" data-light-href="favicon-cards-light-v2.png" />
     <script src="favicon.js" defer></script>
     <link rel="stylesheet" href="styles.css" />
@@ -34,7 +35,7 @@
       </button>
       <div class="language-panel">
         <div class="language-mark" aria-hidden="true">文</div>
-        <p class="eyebrow">JAPANESE CARDS</p>
+        <p class="brand-wordmark language-wordmark">NihonNoKaado</p>
         <p class="language-intro">Choose your language to get started.</p>
         <div class="language-options" role="group" aria-label="Choose your language">
           <button class="language-option" type="button" data-language="en">
@@ -72,6 +73,9 @@
     </section>
     <main class="app-shell" hidden>
       <section id="home-screen" class="screen home-screen" aria-labelledby="app-title">
+        <div class="home-hiragana" lang="ja" aria-hidden="true">
+          <span>あ</span><span>ゆめ</span><span>ことば</span><span>み</span>
+        </div>
         <button id="settings-button" class="language-back-button" type="button" aria-label="Settings" title="Settings">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="m10 3-.6 2.4-2 .9-2.2-.7-2 3.4 1.7 1.7v2.6L3.2 15l2 3.4 2.2-.7 2 .9L10 21h4l.6-2.4 2-.9 2.2.7 2-3.4-1.7-1.7v-2.6L20.8 9l-2-3.4-2.2.7-2-.9L14 3Z" />
@@ -79,7 +83,7 @@
           </svg>
         </button>
         <div class="home-content">
-          <h1 id="app-title">Japanese Cards</h1>
+          <h1 id="app-title" class="brand-wordmark">NihonNoKaado</h1>
 
           <div id="practice-direction-controls" class="home-setting-group">
             <label class="field-label" for="origin-language">Show me</label>
@@ -156,12 +160,12 @@
         <div id="practice-finale" class="practice-finale" aria-hidden="true" hidden>
           <div class="practice-finale-card">文</div>
         </div>
+        <div id="practice-confetti" class="practice-confetti" aria-hidden="true"></div>
         <section id="practice-summary" class="practice-summary" aria-labelledby="practice-summary-title" hidden>
           <h1 id="practice-summary-title">Session complete</h1>
           <p id="summary-correct" class="summary-correct"></p>
           <div id="summary-failed-cards">
             <h2 id="summary-missed-title">Failed cards</h2>
-            <p id="summary-translation-hint" class="subtle-text" hidden>Tap a word to show or hide its translation.</p>
             <ul id="summary-missed-list" class="summary-missed-list"></ul>
           </div>
           <button id="summary-back-button" class="primary-button" type="button" title="Back to main">Let's go!</button>

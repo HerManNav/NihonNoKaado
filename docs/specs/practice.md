@@ -18,6 +18,8 @@ The card and drop zones are centered in the space above the progress rail. The r
 
 A full-screen card spins and settles before the summary fades in with a long vibration on devices that support it. Summary counts attempts and lists every miss, including repeated words. Translations start blurred and toggle with each row activation. On touchscreens a finger sweep toggles each contacted row once per gesture. The list scrolls if results exceed available space. The button below the results chooses one of ten labels at random and returns to Home. Learning history is local per deck and direction. See [data and storage](data-storage.md).
 
+The return labels include playful icons. A completed session with every attempt correct sets off nine staggered confetti bursts across the screen and requests three vibration pulses totaling 705 ms on supported devices. Each burst expands, falls, and fades. Reduced-motion mode skips the confetti. Leaving the summary clears any remaining pieces.
+
 ## Guided first session
 
 Temporarily disabled by `LEARNING_TUTORIAL_ENABLED = false` in `tutorial.js`. The implementation below remains available for restoration; ordinary learning sessions are unaffected.

@@ -8,7 +8,7 @@ const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname,'..');
 const shared = ['index.html','favicon-cards.png','favicon-cards-light-v2.png','favicon.js','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
   'deck-sync-core.js','deck-sync.js','example-search.js','example-suggestions.js','language.js','tutorial.js',
-  'privacy.html','terms.html','site-info.css'];
+  'privacy.html','terms.html','site-info.css','yuji-syuku.woff2','yuji-syuku-OFL.txt'];
 
 test('Android copy includes runtime examples and lookups, and removes obsolete maintenance copies',()=> {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(),'japan-cards-bundle-test-'));

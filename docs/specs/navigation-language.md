@@ -8,6 +8,7 @@
 - Settings offers Language, Google Drive sync, Reset setup, Tutorial (immediately above About), and About. Drive sync offers an enable switch and Log out. Returning from the settings selector or choosing the same language restores the app without repeating entry loading. About introduces JapanCards and optional Drive sync across devices and credits the deck and romaji lookup sources under Sources and licenses. The web opens the public Privacy Policy and Terms of Service in new tabs. Android shows the bundled documents in the app, where the on-screen Back button and Android Back both return to About. See [Drive sync](deck-sync.md).
 - Reset setup confirms in an in-app dialog, removes app preferences, learning history, and cached app data while keeping the stored current deck untouched, then reloads into language selection. After selecting a language, the first-use tutorial runs again. See [storage reset](data-storage.md#reset-setup).
 - Home selects practice direction and session size; its plus opens the current deck. Deck tools expose import/defaults, export, and clear. Their return screen is remembered.
+- The language picker, tutorial welcome, and Home display the NihonNoKaado wordmark with the bundled Yuji Syuku font. Home also uses it for the decorative hiragana.
 - Home's learning-session `i` button is temporarily hidden. The learning tutorial remains implemented but disabled by `LEARNING_TUTORIAL_ENABLED = false` in `tutorial.js`.
 - Screen changes use View Transitions when available. Leaving practice cancels timers and dismisses popup state. In normal-motion sessions, returning from practice to Home fades the practice screen out before fading Home in.
 
@@ -27,7 +28,7 @@ When enabled, the two parts have separate counters: `1/15`–`15/15` for deck se
 
 Part one:
 
-1. Welcome to Nihon No Kaado — Japanese Cards; ready-made decks or your own cards.
+1. Welcome to NihonNoKaado; ready-made decks or your own cards.
 2. Current deck card count, including a fresh deck's zero count.
 3. Click the Home + button to open Current deck.
 4. Manual romaji entry with the unsaved `mizu` sample and Tab guidance.

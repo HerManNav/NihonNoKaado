@@ -34,7 +34,7 @@
   let spaceHandled = false;
 
   const steps = [
-    { title: ["Nihon No Kaado — Japanese Cards", "Nihon No Kaado — Japanese Cards"],
+    { title: ["NihonNoKaado", "NihonNoKaado"],
       body: ["Welcome! Learn Japanese with ready-made decks, or create your own.", "¡Bienvenido! Aprende japonés con mazos preparados o crea los tuyos."] },
     { target: "#deck-count", placement: "below-count", title: ["Your current deck", "Tu mazo actual"],
       body: ["The number of cards in your current deck.", "El número de tarjetas de tu mazo actual."] },
@@ -480,7 +480,9 @@
     isolateTarget();
     if (index === 20 || index === 23) window.scrollTo({ top: 0, behavior: "instant" });
     else target?.scrollIntoView({ block: "center", behavior: "instant" });
-    select("#tutorial-title").textContent = skipped ? text("Tutorial skipped", "Tutorial omitido") : text(...step().title);
+    const title = select("#tutorial-title");
+    title.classList.toggle("brand-wordmark", !skipped && index === 0);
+    title.textContent = skipped ? text("Tutorial skipped", "Tutorial omitido") : text(...step().title);
     setMessage(skipped
       ? text("⚙ Replay anytime in Settings → Tutorial.", "⚙ Repite la guía en Ajustes → Tutorial.")
       : introEnding ? text("⚙ Replay the tutorial in Settings → Tutorial. Try a learning session anytime with the i button on Home.", "⚙ Repite el tutorial en Ajustes → Tutorial. Prueba una sesión cuando quieras con el botón i de Inicio.")
