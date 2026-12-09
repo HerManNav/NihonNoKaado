@@ -17,7 +17,7 @@ Open your deck and enter the romaji and English meaning. Hiragana fills in as yo
 
 | Enter the word and meaning | Save the new card |
 | --- | --- |
-| <img src="docs/media/android-add-word.gif" width="200" alt="Opening the deck and entering yuyake and its English meaning, sunset glow"> | <img src="docs/media/android-add-save.gif" width="200" alt="Tapping Add card to deck and seeing Yuyake at the top of the deck"> |
+| <img src="docs/media/android-add-word.gif" width="200" alt="Opening the deck and entering yuuyake and its English meaning, sunset glow"> | <img src="docs/media/android-add-save.gif" width="200" alt="Tapping Add card to deck and seeing Yuuyake at the top of the deck"> |
 
 ### Sync a deck between devices
 
@@ -27,7 +27,7 @@ Enable **Sync decks** under **Google Drive sync** in **Settings**. Sign in with 
 
 Add a card on Android. It appears in the desktop deck automatically.
 
-<img src="docs/media/android-deck-sync.gif" width="376" alt="Full screens show Yuyake saved to the Android deck and then appearing in the desktop web app through Google Drive">
+<img src="docs/media/android-deck-sync.gif" width="376" alt="Full screens show Yuuyake saved to the Android deck and then appearing in the desktop web app through Google Drive">
 
 ### Look up words in an example sentence
 
