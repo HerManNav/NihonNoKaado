@@ -3,23 +3,39 @@ Learn Japanese with ready-made flashcard decks, or... create your own!
 
 ## Android demo
 
+### Learning loop
+
+Choose a direction and session size. Try to recall the answer, then tap the card to reveal it. Mark it **I got it!** or **Remind me later**. At the end, tap a missed word to review its translation.
+
+| Start, reveal, and grade | Finish the session and review misses |
+| --- | --- |
+| <img src="docs/media/android-practice-start.gif" width="200" alt="Starting a five-card practice session, revealing the first translation, and marking the first card correct"> | <img src="docs/media/android-practice-results.gif" width="200" alt="Grading the remaining cards, reaching the session summary, and revealing a missed translation"> |
+
 ### Add a word to your deck
 
-Enter the romaji and English meaning. The app fills in the hiragana. Tap **Add card to deck** to save it.
+Open your deck and enter the romaji and English meaning. Hiragana fills in as you type. Tap **Add card to deck** to save the word.
 
-<img src="docs/media/android-add-word.gif" width="200" alt="Adding hoshizora, meaning starry sky, to a deck in the Android app">
+| Enter the word and meaning | Save the new card |
+| --- | --- |
+| <img src="docs/media/android-add-word.gif" width="200" alt="Opening the deck and entering yuyake and its English meaning, sunset glow"> | <img src="docs/media/android-add-save.gif" width="200" alt="Tapping Add card to deck and seeing Yuyake at the top of the deck"> |
 
 ### Sync a deck between devices
 
-Enable **Sync decks** in **Settings** and sign in with the same Google account on both devices. The demo shows a card added in the Android app appearing in the desktop web app through Google Drive.
+Enable **Sync decks** under **Google Drive sync** in **Settings**. Sign in with the same Google account on both devices and open the same deck.
 
-<img src="docs/media/android-deck-sync.gif" width="376" alt="Komorebi appears in the desktop web app after it is added in the Android APK and synced through Google Drive">
+<img src="docs/media/android-sync-settings.gif" width="200" alt="Opening Settings on Android and showing that Google Drive deck sync is on">
+
+Add a card on Android. It appears in the desktop deck automatically.
+
+<img src="docs/media/android-deck-sync.gif" width="376" alt="Full screens show Yuyake saved to the Android deck and then appearing in the desktop web app through Google Drive">
 
 ### Look up words in an example sentence
 
-Reveal a practice card, then tap individual romaji words in the example sentence to see what each one means.
+Reveal a practice card, then tap individual romaji words in the example sentence. Each tap shows the meaning of that word.
 
-<img src="docs/media/android-word-lookup.gif" width="200" alt="Tapping maishuu, tomodachi, and kuru shows a separate meaning for each word in the Android app">
+| Look up the first words | Continue through the sentence |
+| --- | --- |
+| <img src="docs/media/android-word-lookup.gif" width="200" alt="Tapping kono and kaban shows the meanings this and bag"> | <img src="docs/media/android-word-lookup-more.gif" width="200" alt="Tapping yasui and desu shows the meanings cheap and is"> |
 
 ## Project layout
 
