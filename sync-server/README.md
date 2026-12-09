@@ -40,6 +40,10 @@ npx --yes wrangler@4.170.0 deploy --config sync-server/wrangler.production.toml
 
 Build Android from the same commit using [the Android platform instructions](../docs/specs/platforms.md#capacitor-android). For a connected test phone, `adb install -r android-app/android/app/build/outputs/apk/debug/app-debug.apk` updates the app in place when the package and signing key match. Confirm that the app launches and its existing deck and sync preference are present.
 
+### Post-release Google Drive sign-in
+
+After every website deployment or APK installation, open **Settings → Google Drive sync** in the user's usual browser profile or on their phone when available. Reuse the existing app session when active. Use the normal Google sign-in flow if reconnection is needed. If Google requires the user's sign-in or consent, remind them to open **Settings → Google Drive sync**, turn on **Sync decks**, and choose **Continue with Google**. Report the result for each updated platform. If the user's browser or phone was unavailable, remind them to check their sign-in there.
+
 ### Rollback
 
 Use the affected Worker's **Deployments** page to identify a known-good version. Check compatibility with the deployed clients before rolling back the production API. A Worker rollback changes which version serves traffic. Drive files and Durable Object state still reflect writes made by the newer release. Follow up with the corresponding fix or revert on `main` so a later push preserves the intended behavior. [Cloudflare rollback documentation](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)

@@ -5,6 +5,7 @@
 - At the start of every new chat, discover Serena's tools and call `initial_instructions` once to verify the connection and active project. If needed, activate this checkout before reporting success. Reuse these instructions and the returned session ID throughout the session.
 - Report Serena's status alongside Caveman after the startup checks: `Serena: connected.` only after a successful tool call and confirmation that this checkout is active; otherwise say `Serena: disconnected — <reason>`. If tools are absent, state that they are unavailable in this chat. Installed files or an enabled configuration alone do not prove connection. Continue with bounded local searches when disconnected.
 - Use JapanCards-styled in-app dialogs for new or updated confirmations on web and Android. Give each dialog an explicit confirmation and a safe cancel action, and support Escape and Android Back.
+- After each website deployment or Android APK installation, follow the [Google Drive sign-in check](sync-server/README.md#post-release-google-drive-sign-in) and report whether the user needs to sign in.
 
 ## Efficient project work
 
