@@ -5,11 +5,11 @@ Learn Japanese with ready-made flashcard decks, or... create your own!
 
 ### Learning loop
 
-Choose a direction and session size. Try to recall the answer, then tap the card to reveal it. Drag the revealed card up for **I got it!** or down for **Remind me later**. At the end, tap a missed word to review its translation.
+Choose a direction and session size. Try to recall the answer, then tap the card to reveal it. Drag the revealed card up for **I got it!** or down for **Remind me later**. The touch ring shows where your finger moves. At the end, tap a missed word to review its translation.
 
 | Reveal and drag to grade | Finish the session and review misses |
 | --- | --- |
-| <img src="docs/media/android-practice-start.gif" width="200" alt="Starting a five-card session, revealing answers, and dragging cards up for I got it! and down for Remind me later"> | <img src="docs/media/android-practice-results.gif" width="200" alt="Dragging the remaining cards up and down, then opening a missed translation in the session summary"> |
+| <img src="docs/media/android-practice-start.gif" width="200" alt="A touch ring follows each drag up for I got it! and down for Remind me later in a five-card session"> | <img src="docs/media/android-practice-results.gif" width="200" alt="A touch ring follows the remaining drags before a missed translation is opened in the session summary"> |
 
 ### Add a word to your deck
 
@@ -17,7 +17,7 @@ Open your deck and enter the romaji and English meaning. Hiragana fills in as yo
 
 | Enter the word and meaning | Save the new card |
 | --- | --- |
-| <img src="docs/media/android-add-word.gif" width="200" alt="Opening the deck and entering yuuyake and its English meaning, sunset glow"> | <img src="docs/media/android-add-save.gif" width="200" alt="Tapping Add card to deck and seeing Yuuyake at the top of the deck"> |
+| <img src="docs/media/android-add-word.gif" width="200" alt="Entering yuuyake and its English meaning, sunset glow, with a plain Android keyboard"> | <img src="docs/media/android-add-save.gif" width="200" alt="Tapping Add card to deck and seeing Yuuyake at the top of the deck"> |
 
 ### Sync a deck between devices
 
