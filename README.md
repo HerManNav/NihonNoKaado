@@ -1,6 +1,12 @@
 # NihonNoKaado
 Learn Japanese with ready-made flashcard decks, or... create your own!
 
+## Android demo
+
+Start a practice session, then tap a Japanese flashcard to reveal its translation and example sentence. Mark it **I got it!** or **Remind me later** to move to the next card.
+
+![Android app demo showing the practice setup, a Japanese flashcard, and its revealed translation and example sentence](docs/media/android-practice.gif)
+
 ## Project layout
 
 For feature behavior, source ownership, test coverage, and maintenance workflows, start with the [feature spec index](docs/specs/README.md).
