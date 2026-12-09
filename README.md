@@ -3,9 +3,23 @@ Learn Japanese with ready-made flashcard decks, or... create your own!
 
 ## Android demo
 
-Start a practice session, then tap a Japanese flashcard to reveal its translation and example sentence. Mark it **I got it!** or **Remind me later** to move to the next card.
+### Add a word to your deck
 
-![Android app demo showing the practice setup, a Japanese flashcard, and its revealed translation and example sentence](docs/media/android-practice.gif)
+Enter the romaji and English meaning. The app fills in the hiragana. Tap **Add card to deck** to save it.
+
+![Adding hoshizora, meaning starry sky, to a deck in the Android app](docs/media/android-add-word.gif)
+
+### Sync a deck between devices
+
+Enable **Sync decks** in **Settings** and sign in with the same Google account on both devices. A card added to the shared deck appears on the other device. The demo uses two test sessions with a simulated Google Drive account.
+
+![Two sessions with Google Drive sync enabled show the same card after it is added on the first device](docs/media/android-deck-sync.gif)
+
+### Look up words in an example sentence
+
+Reveal a practice card, then tap individual romaji words in the example sentence to see what each one means.
+
+![Tapping maishuu, tomodachi, and kuru shows a separate meaning for each word in the Android app](docs/media/android-word-lookup.gif)
 
 ## Project layout
 
