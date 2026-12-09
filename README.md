@@ -7,19 +7,19 @@ Learn Japanese with ready-made flashcard decks, or... create your own!
 
 Enter the romaji and English meaning. The app fills in the hiragana. Tap **Add card to deck** to save it.
 
-![Adding hoshizora, meaning starry sky, to a deck in the Android app](docs/media/android-add-word.gif)
+<img src="docs/media/android-add-word.gif" width="200" alt="Adding hoshizora, meaning starry sky, to a deck in the Android app">
 
 ### Sync a deck between devices
 
-Enable **Sync decks** in **Settings** and sign in with the same Google account on both devices. A card added to the shared deck appears on the other device. The demo uses two test sessions with a simulated Google Drive account.
+Enable **Sync decks** in **Settings** and sign in with the same Google account on both devices. The demo shows a card added in the Android app appearing in the desktop web app through Google Drive.
 
-![Two sessions with Google Drive sync enabled show the same card after it is added on the first device](docs/media/android-deck-sync.gif)
+<img src="docs/media/android-deck-sync.gif" width="376" alt="Komorebi appears in the desktop web app after it is added in the Android APK and synced through Google Drive">
 
 ### Look up words in an example sentence
 
 Reveal a practice card, then tap individual romaji words in the example sentence to see what each one means.
 
-![Tapping maishuu, tomodachi, and kuru shows a separate meaning for each word in the Android app](docs/media/android-word-lookup.gif)
+<img src="docs/media/android-word-lookup.gif" width="200" alt="Tapping maishuu, tomodachi, and kuru shows a separate meaning for each word in the Android app">
 
 ## Project layout
 
