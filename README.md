@@ -5,11 +5,11 @@ Learn Japanese with ready-made flashcard decks, or... create your own!
 
 ### Learning loop
 
-Choose a direction and session size. Try to recall the answer, then tap the card to reveal it. Mark it **I got it!** or **Remind me later**. At the end, tap a missed word to review its translation.
+Choose a direction and session size. Try to recall the answer, then tap the card to reveal it. Drag the revealed card up for **I got it!** or down for **Remind me later**. At the end, tap a missed word to review its translation.
 
-| Start, reveal, and grade | Finish the session and review misses |
+| Reveal and drag to grade | Finish the session and review misses |
 | --- | --- |
-| <img src="docs/media/android-practice-start.gif" width="200" alt="Starting a five-card practice session, revealing the first translation, and marking the first card correct"> | <img src="docs/media/android-practice-results.gif" width="200" alt="Grading the remaining cards, reaching the session summary, and revealing a missed translation"> |
+| <img src="docs/media/android-practice-start.gif" width="200" alt="Starting a five-card session, revealing answers, and dragging cards up for I got it! and down for Remind me later"> | <img src="docs/media/android-practice-results.gif" width="200" alt="Dragging the remaining cards up and down, then opening a missed translation in the session summary"> |
 
 ### Add a word to your deck
 
