@@ -3,16 +3,70 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.JapaneseExampleSuggestions = api;
 })(globalThis, function createExamples(search) {
-  const {tokens, text, wordKey, wordKeys, sentenceKey, meaningParts, meaningHead, overlap, senseScore, naturalness, spellingDistance,
-    romanizeReading, parseContinuousForm, describeContinuousForm, continuousForms} = search;
+  const {tokens, text, wordKey, wordKeys, affixKey, sentenceKey, meaningParts, meaningHead, overlap, senseScore, naturalness, spellingDistance,
+    romanizeReading, parseContinuousForm, describeContinuousForm, continuousForms, findContinuingMeanings} = search;
   const correctionKey = value => wordKey(romanizeReading(value).replace(/[\s-]+/g,''));
-  const constructionMeaning = meaning => meaningParts(meaning).map(part =>
-    part.replace(/^(?:please\s+|keep\s+(?:on\s+)?|continue\s+(?:to\s+)?)/i,'')).join(' / ');
+  const constructionMeaning = (meaning, language) => meaningParts(meaning).map(part =>
+    part.replace(language === "es" ? /^(?:por favor,?\s+|contin[uú]a\s+(?:a\s+)?|sigue\s+)/i
+      : /^(?:please\s+|keep\s+(?:on\s+)?|continue\s+(?:to\s+)?)/i, "")).join(" / ");
+  const normalizeSpanishMeaning = value => text(value).replace(/[¿?¡!]/g, "").trim()
+    .replace(/\p{L}{4,}/gu, word => word.normalize("NFD").replace(/\u0301/g, "").normalize("NFC"));
+  const spanishAffixMeaning = value => normalizeSpanishMeaning(meaningHead(value));
+  const spanishNegative = /\b(?:no|nunca|jamas|sin|tampoco)\b/;
+  function localizedSenseScore(meaning, gloss, language) {
+    if (language !== "es") return senseScore(meaning, gloss);
+    const queries = meaningParts(meaning).map(normalizeSpanishMeaning);
+    const senses = meaningParts(gloss).map(normalizeSpanishMeaning);
+    return Math.max(0, ...queries.flatMap(query => senses.map(sense =>
+      spanishNegative.test(query) === spanishNegative.test(sense) ? senseScore(query, sense) : 0)));
+  }
+  const affixSenseScore = (meaning, gloss, language) => {
+    if (language !== "es") return senseScore(meaning, gloss);
+    const expected = spanishAffixMeaning(gloss);
+    if (!expected) return 0;
+    if (normalizeSpanishMeaning(meaning) === normalizeSpanishMeaning(gloss)) return 3.2;
+    return meaningParts(meaning).some(part => spanishAffixMeaning(part) === expected) ? 3.2 : 0;
+  };
+  const matchesAffixMeaning = (route, meaning, language) =>
+    [route.meaning, ...route.aliases].some(gloss => affixSenseScore(meaning, gloss, language) > 0);
+  function affixesForMeaning(routes, meaning, language) {
+    const query = text(meaning);
+    const exact = routes.filter(route => text(route.meaning) === query);
+    return exact.length ? exact : routes.filter(route => matchesAffixMeaning(route, meaning, language));
+  }
+  const routesForLanguage = (manifest, language) =>
+    language === "es" ? manifest.spanishAffixRoutes : language === "en" ? manifest.affixRoutes : undefined;
+  const adjacentInitial = {l: "k", q: "w", v: "b", x: "z"};
+  const isMarkedAffix = key => key.startsWith("-") || key.endsWith("-");
+  const canBeAffix = key => isMarkedAffix(key) || key.length >= 4;
+  const affixRoutesForKey = (routes, key) =>
+    routes?.[key] || routes?.[`-${key}`]?.filter(route => route.bare) || [];
 
-  function createService({loadCorpus, loadPart, loadLookup, findWordMeanings, normalizeWordMeanings, maxCachedParts = 8}) {
+  function chooseGrammar(routes, key, meaning, language) {
+    if (!routes) return [];
+    const exact = affixRoutesForKey(routes, key);
+    if (!exact.length && !canBeAffix(key)) return [];
+    const corrections = exact.length ? [] : Object.values(routes).flat().filter(route =>
+      route.corrections?.some(value => {
+        const typo = affixKey(value);
+        return typo === key || (route.bare && typo === `-${key}`);
+      }));
+    const options = [...exact, ...corrections];
+    const matching = meaning ? affixesForMeaning(options, meaning, language) : [];
+    return options.map(route => ({
+      japanese: route.japanese,
+      meaning: route.meaning,
+      correction: corrections.includes(route),
+      matchesMeaning: matching.includes(route),
+    }));
+  }
+
+  function createService({loadCorpus, loadPart, loadSpanishPart, loadEntryIndex, loadEntryLetter, loadLookup, findWordMeanings,
+    normalizeWordMeanings, maxCachedParts = 8}) {
     const cachedPartLimit = Number.isInteger(maxCachedParts) && maxCachedParts > 0 ? maxCachedParts : 8;
-    let corpusPromise, legacyIndex, spellingKeys, constructionCorrections;
+    let corpusPromise, entryIndexPromise, legacyIndex, spellingKeys, constructionCorrections;
     const partPromises = new Map();
+    const entryLetters = new Map();
     const nearbyQueries = new Map(), alternativeQueries = new Map();
     function remember(cache, key, value) {
       cache.delete(key);
@@ -52,31 +106,62 @@
       }).catch(error => { corpusPromise = null; throw error; });
       return corpusPromise;
     }
-    function partIndex(index, manifest) {
-      let request = partPromises.get(index);
+    function partIndex(index, manifest, language) {
+      const descriptor = manifest.parts[index];
+      const localized = language === "es" && descriptor.spanish && loadSpanishPart;
+      const cacheKey = localized ? `es:${index}` : index;
+      let request = partPromises.get(cacheKey);
       if (!request) {
-        const descriptor = manifest.parts[index];
-        request = Promise.resolve().then(() => loadPart(descriptor)).then(payload => {
+        request = Promise.resolve().then(async () => {
+          const [payload, spanish] = await Promise.all([loadPart(descriptor), localized ? loadSpanishPart(descriptor.spanish) : null]);
           if (payload.format !== 2 || !Array.isArray(payload.records) || payload.records.length !== descriptor.records) throw new Error("Invalid example part.");
-          return indexRecords(payload.records, payload.aliases);
+          if (!spanish) return indexRecords(payload.records, payload.aliases);
+          if (spanish.format !== 1 || spanish.baseSha256 !== descriptor.sha256 || !Array.isArray(spanish.rows)
+              || spanish.rows.length !== descriptor.spanish.rows) throw new Error("Invalid Spanish example part.");
+          const records = payload.records.slice();
+          for (const [index, meaning, english, glosses, meaningAliases, agreement] of spanish.rows) {
+            const source = records[index];
+            if (source?.language !== "en" || !Array.isArray(glosses) || glosses.length !== source.example.wordMeanings.length) {
+              throw new Error("Spanish example does not match the Japanese source.");
+            }
+            const wordMeanings = source.example.wordMeanings.map((word, i) => ({...word, meaning: glosses[i]}));
+            records[index] = {...source, language: "es", meaning, meaningAliases, annotationMethod: "machine-localized",
+              reviewed: false, quality: (source.quality || 0) + (agreement ? 0.1 : -0.5),
+              example: {...source.example, english, wordMeanings}};
+          }
+          return indexRecords(records, payload.aliases);
         }).catch(error => {
-          if (partPromises.get(index) === request) partPromises.delete(index);
+          if (partPromises.get(cacheKey) === request) partPromises.delete(cacheKey);
           throw error;
         });
       }
       // In-flight callers retain their promises when the bounded LRU evicts a part.
-      partPromises.delete(index);
-      partPromises.set(index, request);
+      partPromises.delete(cacheKey);
+      partPromises.set(cacheKey, request);
       while (partPromises.size > cachedPartLimit) partPromises.delete(partPromises.keys().next().value);
       return request;
     }
     function continuousExample(example, form, base, start, count) {
       const wordMeanings = example.wordMeanings?.map((word,index) => index >= start && index < start + count
-        ? {...word, meaning:describeContinuousForm(form,base.japanese,base.meaning)} : {...word});
+        ? {...word, meaning:describeContinuousForm(form,base.japanese,base.meaning,base.language)} : {...word});
       return {...example, ...(wordMeanings ? {wordMeanings} : {})};
     }
     async function recordsFor(context) {
       const manifest = await corpus();
+      const {language} = context;
+      const affixes = language && routesForLanguage(manifest, language);
+      if (affixes) {
+        const key = affixKey(context.japanese);
+        const routes = affixRoutesForKey(affixes, key);
+        if (routes.length) {
+          if (context.hiragana && wordKey(affixKey(context.hiragana)) !== wordKey(key)) return [];
+          const matches = affixesForMeaning(routes, context.meaning, language);
+          return (await Promise.all(matches.map(route => affixRecords(route, context, manifest)))).flat();
+        }
+        // A bound form must have an attested route. Never turn -ka into
+        // the independent question particle or go- into the number five.
+        if (isMarkedAffix(key)) return [];
+      }
       const form = parseContinuousForm(romanizeReading(context.japanese));
       const keys = [...new Set([context.japanese, context.hiragana].flatMap(wordKeys))];
       const routeKeys = [...new Set([...keys, ...(form ? wordKeys(form.teForm) : [])])];
@@ -84,7 +169,7 @@
       let indexes;
       if (manifest.format === 2) {
         const parts = [...new Set([...routeKeys.flatMap(key => manifest.index[key] || []), ...refs.map(ref => ref[0])])];
-        indexes = new Map(await Promise.all(parts.map(async index => [index,await partIndex(index,manifest)])));
+        indexes = new Map(await Promise.all(parts.map(async index => [index,await partIndex(index,manifest,language)])));
       } else indexes = new Map([[0,legacyIndex]]);
       const rowsForKeys = wanted => [...new Set([...indexes.values()].flatMap(index => wanted.flatMap(key => index.byWord.get(key) || [])))];
       const rows = rowsForKeys(keys);
@@ -107,31 +192,64 @@
       for (const base of bases) results.push(adapt(base,base.example));
       return results;
     }
+    async function affixRecords(route, context, manifest) {
+      const {language} = context;
+      const attested = await Promise.all(route.examples.map(async ([part, record, start, count, localized]) => {
+        if (localized && !loadSpanishPart) return null;
+        const index = await partIndex(part, manifest, localized ? language : undefined).catch(error => {
+          if (!localized) throw error;
+          return null;
+        });
+        const row = index?.records[record];
+        if (row?.language !== language) return null;
+        const {example} = row;
+        const wordMeanings = example.wordMeanings.map((word, index) => {
+          if (route.preserveWordMeanings || index < start || index >= start + count) return {...word};
+          return {romaji: word.romaji, meaning: `${route.meaning} (${route.japanese})`};
+        });
+        return {example: {...example, wordMeanings}, reviewed: language === "es" && !localized};
+      }));
+      const authored = (route.additional || []).map(example => ({example, reviewed: language === "es"}));
+      return [...attested.filter(Boolean), ...authored].map(({example, reviewed}) => ({
+        japanese: context.japanese, hiragana: context.hiragana, language, meaning: route.meaning, affix: true,
+        meaningAliases: route.aliases, example, reviewed,
+      }));
+    }
     async function rankSuggestions({japanese, hiragana, meaning, language = "en"}) {
-      const candidates = await recordsFor({japanese, hiragana});
+      const candidates = await recordsFor({japanese, hiragana, meaning, language});
       const inputKeys = wordKeys(japanese);
       const reliableReading = !/[a-zāīūēō]/i.test(hiragana);
+      const selectedParts = meaningParts(meaning);
       const ranked = candidates.filter(row => row.language === language &&
         [row.japanese, ...(row.aliases || [])].some(alias => wordKeys(alias).some(key => inputKeys.includes(key))) &&
         (!reliableReading || [row.hiragana, ...(row.aliases || [])].some(reading => wordKey(reading) === wordKey(hiragana))))
         .map(row => {
-          const selectedMeaning = row.continuous ? constructionMeaning(meaning) : meaning;
-          const direct = senseScore(selectedMeaning, row.meaning);
-          const synonyms = Math.max(0, ...(row.meaningAliases || []).map(gloss => senseScore(selectedMeaning, gloss))) * 0.94;
+          const selectedMeaning = row.continuous ? constructionMeaning(meaning, language) : meaning;
+          const scoreGloss = gloss => row.affix ? affixSenseScore(selectedMeaning, gloss, language) : localizedSenseScore(selectedMeaning, gloss, language);
+          const direct = scoreGloss(row.meaning);
+          const synonyms = Math.max(0, ...(row.meaningAliases || []).map(scoreGloss)) * 0.94;
           const score = Math.max(direct, synonyms);
+          const completeSense = score > 0 && !row.affix && !row.continuous && selectedParts.length > 1 &&
+            selectedParts.every(part => [row.meaning, ...(row.meaningAliases || [])]
+              .some(gloss => localizedSenseScore(part, gloss, language) >= 2.8));
           const words = tokens(row.example.romaji);
           const surface = words.some((_, i) => [1,2,3,4,5].some(length =>
             wordKeys(words.slice(i, i + length).join('')).some(key => inputKeys.includes(key)))) ? 3 : 0;
           const translated = text(row.example.english);
-          const literal = meaningParts(meaning).some(part => {
+          const literal = selectedParts.some(part => {
             const phrase = meaningHead(part).replace(/^to\s+/, '');
             return phrase && (` ${translated.replace(/[^\p{L}\s]/gu, ' ')} `).includes(` ${phrase} `);
           }) ? 1 : 0;
-          return {row, score, quality: naturalness(row.example) + surface + literal + (row.exactContinuous ? 5 : 0)
+          return {row, score, completeSense, reviewedAffix: Number(Boolean(row.affix && row.reviewed)),
+            quality: naturalness(row.example) + surface + literal + (row.exactContinuous ? 5 : 0)
             + (row.reviewed ? 0.8 : 0) + (row.quality || 0)};
-        }).filter(item => item.score > 0).sort((a, b) => b.score - a.score || b.quality - a.quality
+        }).filter(item => item.score > 0).sort((a, b) => b.score - a.score || b.reviewedAffix - a.reviewedAffix || b.quality - a.quality
           || a.row.example.romaji.localeCompare(b.row.example.romaji));
-      return ranked;
+      // When one sense accounts for the complete gloss, a shared synonym
+      // should not admit a different sense. Keep partial matches for custom
+      // or combined meanings with no complete match in the corpus.
+      if (!ranked.some(item => item.completeSense)) return ranked;
+      return ranked.filter(item => item.completeSense || item.row.continuous);
     }
     async function suggest(context, excludedRomaji = []) {
       const ranked = await rankSuggestions(context);
@@ -150,6 +268,77 @@
         examples.push(JSON.parse(JSON.stringify(item.row.example)));
       }
       return examples;
+    }
+    async function grammarOptions({japanese, meaning, language = "en"}) {
+      const key = affixKey(japanese);
+      if (!isMarkedAffix(key) && key.length < 3) return [];
+      return chooseGrammar(routesForLanguage(await corpus(), language), key, meaning, language);
+    }
+    function entryIndex() {
+      if (!entryIndexPromise) entryIndexPromise = Promise.resolve().then(loadEntryIndex).then(payload => {
+        return {...payload, words: normalizeEntryWords(payload), starterSenseKeys: new Set(payload.starterSenseKeys ?? [])};
+      }).catch(error => { entryIndexPromise = null; throw error; });
+      return entryIndexPromise;
+    }
+    function normalizeEntryWords(payload) {
+      if (payload?.format !== 1 || !Array.isArray(payload.words)) throw new Error("Invalid word entry index.");
+      return payload.words.map(([japanese, hiragana, en, es]) => ({
+        japanese, hiragana, en, es, spelling: text(japanese), keys: [...new Set([japanese, hiragana].flatMap(wordKeys))],
+      }));
+    }
+    function entryLetter(file) {
+      let request = entryLetters.get(file);
+      if (!request) request = Promise.resolve().then(() => loadEntryLetter(file))
+        .then(payload => ({words: normalizeEntryWords(payload), senses: payload.senses}))
+        .catch(() => { if (entryLetters.get(file) === request) entryLetters.delete(file); return null; });
+      entryLetters.delete(file);
+      entryLetters.set(file, request);
+      while (entryLetters.size > 4) entryLetters.delete(entryLetters.keys().next().value);
+      return request;
+    }
+    async function entryOptions({japanese, language = "en"}) {
+      const key = affixKey(japanese);
+      if (!key || !/^-?[a-z']{0,40}-?$/.test(key)) return [];
+      if (!loadEntryIndex) return (await grammarOptions({japanese, language})).map(item => ({...item, grammar: true}));
+      const index = await entryIndex();
+      const routes = routesForLanguage(index, language);
+      const grammar = chooseGrammar(routes, key, "", language);
+      if (grammar.length) return grammar.map(item => ({...item, grammar: true}));
+      if (isMarkedAffix(key)) {
+        return Object.keys(routes || {}).filter(candidate => candidate.startsWith(key)).slice(0, 4)
+          .flatMap(candidate => routes[candidate].slice(0, 1).map(({japanese, meaning}) => ({japanese, meaning, grammar: true, completion: true})));
+      }
+      const file = index.extra?.[key[0]];
+      const spelling = romanizeReading(japanese);
+      const shortPrefix = key.length < 3;
+      const starterMatch = index.words.some(word => word[language] && (shortPrefix
+        ? word.spelling.startsWith(spelling)
+        : word.spelling === spelling));
+      const more = file && loadEntryLetter && (!starterMatch || index.starterSenseKeys.has(key))
+        ? await entryLetter(file) : null;
+      const sameReading = index.singleLetterSenses?.[key] ?? more?.senses?.[key] ?? [];
+      const alternatives = normalizeEntryWords({format: 1, words: sameReading});
+      const scored = [];
+      for (const word of [...index.words, ...(more?.words ?? []), ...alternatives]) {
+        const meaning = word[language];
+        if (!meaning) continue;
+        const exact = word.keys.includes(key);
+        const typedExact = word.spelling === spelling;
+        const typedPrefix = word.spelling.startsWith(spelling);
+        const prefix = word.keys.some(candidate => candidate.startsWith(key));
+        const distance = typedExact ? 0 : exact ? 0.1 : typedPrefix ? 0.25 : prefix ? 0.5 : key.length >= 3
+          ? Math.min(...word.keys.map(candidate => spellingDistance(key, candidate, key.length < 6 ? 1 : 1.7))) : Infinity;
+        if (Number.isFinite(distance)) scored.push({japanese: word.japanese, hiragana: word.hiragana, meaning, distance});
+      }
+      const lexical = scored.sort((a, b) => a.distance - b.distance).slice(0, 4)
+        .map(({japanese, hiragana, meaning, distance}) => ({japanese, hiragana, meaning, correction: distance >= 1}));
+      const prefixes = (routes?.[`${key}-`] || []).map(({japanese, meaning}) => ({japanese, meaning, grammar: true, completion: true}));
+      if (prefixes.length) lexical.splice(scored[0]?.distance <= 0.1 ? 1 : 0, 0, ...prefixes);
+      if (!lexical.length && key.length === 1 && adjacentInitial[key]) {
+        return index.words.filter(word => word[language] && word.spelling.startsWith(adjacentInitial[key])).slice(0, 4)
+          .map(word => ({japanese: word.japanese, hiragana: word.hiragana, meaning: word[language], correction: true}));
+      }
+      return lexical.slice(0, 4);
     }
     async function alternatives(context = {}, limit = 5) {
       const {japanese, meaning, language = "en"} = context || {};
@@ -170,6 +359,13 @@
     async function computeAlternatives({japanese, meaning, language}, limit) {
       const query = correctionKey(japanese);
       const manifest = await corpus();
+      const boundKey = affixKey(japanese);
+      if (routesForLanguage(manifest, language)) {
+        const options = chooseGrammar(routesForLanguage(manifest, language), boundKey, meaning, language);
+        const correction = options.find(row => row.correction && row.matchesMeaning);
+        if (correction) return [{japanese: correction.japanese, hiragana: "", meaning: correction.meaning}];
+        if (options.length || isMarkedAffix(boundKey)) return [];
+      }
       spellingKeys ||= manifest.format === 2 ? Object.keys(manifest.index) : [...legacyIndex.byWord.keys()];
       const maxDistance = query.length <= 4 ? 1 : query.length <= 8 ? 1.7 : 2.2;
       // A typo fallback must not download the entire corpus. Search the closest
@@ -195,7 +391,7 @@
         }
       }
       remember(nearbyQueries, query, selected);
-      const groups = await Promise.all(selected.map(candidate => recordsFor({japanese: candidate.key, hiragana: ""})));
+      const groups = await Promise.all(selected.map(candidate => recordsFor({japanese: candidate.key, hiragana: "", language})));
       const ranked = new Map();
       if (!constructionCorrections) {
         const seen = new Set();
@@ -223,9 +419,9 @@
         if (key === query) continue;
         const distance = spellingDistance(query,key,maxDistance);
         if (!Number.isFinite(distance)) continue;
-        const selectedMeaning = constructionMeaning(meaning);
-        const semantic = Math.max(senseScore(selectedMeaning,row.meaning),
-          ...((row.meaningAliases || []).map(gloss => senseScore(selectedMeaning,gloss) * 0.94)));
+        const selectedMeaning = constructionMeaning(meaning, language);
+        const semantic = Math.max(localizedSenseScore(selectedMeaning, row.meaning, language),
+          ...((row.meaningAliases || []).map(gloss => localizedSenseScore(selectedMeaning, gloss, language) * 0.94)));
         if (!semantic) continue;
         const result = {japanese:row.japanese,hiragana:'',meaning:row.meaning};
         const score = semantic * 3 - distance * 2 + 0.2;
@@ -233,8 +429,8 @@
       }
       for (const row of new Set(groups.flat())) {
         if (row.language !== language) continue;
-        const semantic = Math.max(senseScore(meaning, row.meaning),
-          ...((row.meaningAliases || []).map(gloss => senseScore(meaning, gloss) * 0.94)));
+        const semantic = Math.max(localizedSenseScore(meaning, row.meaning, language),
+          ...((row.meaningAliases || []).map(gloss => localizedSenseScore(meaning, gloss, language) * 0.94)));
         if (!semantic) continue;
         const variants = [...new Set([row.japanese, ...(row.aliases || [])].filter(alias => /^[a-z' -]+$/i.test(alias))
           .flatMap(alias => [alias, alias.replace(/ou/g, "oo")]))];
@@ -264,40 +460,50 @@
         && wordKey(row.example.hiragana) === wordKey(example.hiragana));
       const reviewed = known && normalizeWordMeanings(known.example.wordMeanings, example.romaji);
       if (reviewed) return {...example, wordMeanings: reviewed};
-      const lookup = await loadLookup();
+      const lookup = await loadLookup(context.language);
       const words = tokens(example.romaji);
       const wordMeanings = words.map((romaji, index) => {
         const key = text(romaji), previous = index ? text(words[index - 1]) : "";
         let choices = lookup ? findWordMeanings(key, lookup, previous) : [];
-        const continuous = parseContinuousForm(key,previous) || parseContinuousForm(words[index + 1],key);
+        const next = text(words[index + 1]);
+        const ownContinuous = parseContinuousForm(key, previous);
+        const spaced = ownContinuous ? null : parseContinuousForm(next, key);
+        const continuous = ownContinuous || (spaced?.ending === next ? spaced : null);
+        let grammatical = [];
         if (continuous && lookup) {
-          const combined = findWordMeanings(continuous.core,lookup).filter(choice => /continuing form of/.test(choice));
-          const ranked = combined.map((choice,order) => ({choice,order,
-            score:overlap(choice.split(' — ')[1]?.split(' (')[0],context.meaning) * 2 + overlap(choice,example.english)}))
-            .sort((a,b) => b.score - a.score || a.order - b.order);
-          if (ranked.length) choices = ranked.map(item => item.choice);
+          const following = ownContinuous ? next : text(words[index + 2]);
+          const form = {...continuous, request: continuous.request || continuous.ending === "ite" && following === "kudasai"};
+          grammatical = findContinuingMeanings(form, lookup).sort((a, b) =>
+            overlap(b.gloss, context.meaning) * 2 + overlap(b.meaning, example.english)
+            - overlap(a.gloss, context.meaning) * 2 - overlap(a.meaning, example.english));
         }
         // The card's supplied sense resolves the target word; the translation
         // ranks other lexical alternatives (including homographs) in the sentence.
         if (wordKey(key) === wordKey(context.japanese) && context.meaning) {
           const meanings = meaningParts(context.meaning).sort((a, b) => overlap(meaningHead(b), example.english) - overlap(meaningHead(a), example.english));
-          const grammatical = continuous && choices.find(choice => /continuing form of/.test(choice)
-            && overlap(choice.split(' — ')[1]?.split(' (')[0], meanings[0]) > 0);
-          choices = [grammatical || meanings[0]];
+          const matching = grammatical.find(choice => overlap(choice.gloss, meanings[0]) > 0);
+          choices = [matching?.meaning || meanings[0]];
         }
-        else if (!continuous || !choices.some(choice => /continuing form of/.test(choice))) choices = choices.map((meaning, order) => ({meaning, order, score: overlap(meaning, example.english)}))
+        else if (grammatical.length) choices = grammatical.map(choice => choice.meaning);
+        else choices = choices.map((meaning, order) => ({meaning, order, score: overlap(meaning, example.english)}))
           .sort((a, b) => b.score - a.score || a.order - b.order).map(item => item.meaning);
-        const particles = {
+        const particles = context.language === "es" ? {
+          wa: "marcador de tema", wo: "marcador de objeto directo", ka: "partícula interrogativa",
+          ga: "marcador de sujeto", no: "posesión o relación", ni: "destino, tiempo o ubicación",
+          de: "lugar, medio o ámbito de la acción", to: "y, con o partícula de cita",
+        } : {
           wa: "topic marker", wo: "object marker", ka: "question particle",
           ga: "subject marker", no: "possessive / of", ni: "destination / time / location marker",
           de: "location / means marker", to: "and / with / quotation marker",
         };
         const particle = words.length > 1 && key !== wordKey(context.japanese) && particles[key];
-        return {romaji, meaning: particle || choices[0] || "Meaning unavailable; check the spelling and word spacing."};
+        const fallback = context.language === "es" ? "Significado no disponible. Comprueba la escritura y la separación de palabras."
+          : "Meaning unavailable; check the spelling and word spacing.";
+        return {romaji, meaning: particle || choices[0] || fallback};
       });
       return {...example, wordMeanings};
     }
-    return {suggest, allSuggestions, analyze, alternatives};
+    return {suggest, allSuggestions, analyze, alternatives, grammarOptions, entryOptions};
   }
 
   // One controller per meaning: a late result can never replace user input or
@@ -444,7 +650,13 @@
       if (!ready() || !values().some(value => value.trim()) || lookupComplete) return pending || Promise.resolve();
       return pending || runRequest("inspect", 0);
     }
-    return {refresh, warn, focus, inspect, next: () => navigate(1), previous: () => navigate(-1), wait: () => pending || Promise.resolve()};
+    function currentAnnotatedExample() {
+      const example = availableExamples[selectedIndex];
+      const [romaji, hiragana, english] = values();
+      return example?.wordMeanings?.length && example.romaji === romaji && example.hiragana === hiragana
+        && example.english === english ? example : null;
+    }
+    return {refresh, warn, focus, inspect, currentAnnotatedExample, next: () => navigate(1), previous: () => navigate(-1), wait: () => pending || Promise.resolve()};
   }
   return {createService, createController, senseScore};
 });

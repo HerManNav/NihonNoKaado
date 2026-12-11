@@ -9,18 +9,16 @@ const browserBundle = process.argv.includes("--browser");
 const webDirectory = browserBundle ? path.join(sourceDirectory, "sync-server", "web-dist") : path.join(projectDirectory, "www");
 const sharedFiles = ["index.html", "favicon-cards.png", "favicon-cards-light-v2.png", "favicon.js", "styles.css", "app.js", "export-storage.js", "deck-core.js", "deck-sync-core.js", "deck-sync.js", "word-form-lookup.js", "example-search.js", "example-suggestions.js", "language.js", "tutorial.js", "privacy.html", "terms.html", "site-info.css", "yuji-syuku.woff2", "yuji-syuku-OFL.txt"];
 
-if (browserBundle) {
-  const expectedParent = path.join(await realpath(sourceDirectory), "sync-server");
-  const destination = await realpath(webDirectory).catch(error => {
-    if (error.code !== "ENOENT") throw error;
-    return null;
-  });
-  if (await realpath(path.dirname(webDirectory)) !== expectedParent
-    || (destination && destination !== path.join(expectedParent, "web-dist"))) {
-    throw new Error("Unexpected browser bundle directory.");
-  }
-  await rm(webDirectory, { recursive: true, force: true });
+const expectedParent = path.join(await realpath(sourceDirectory), browserBundle ? "sync-server" : "android-app");
+const destination = await realpath(webDirectory).catch(error => {
+  if (error.code !== "ENOENT") throw error;
+  return null;
+});
+if (await realpath(path.dirname(webDirectory)) !== expectedParent
+  || (destination && destination !== path.join(expectedParent, browserBundle ? "web-dist" : "www"))) {
+  throw new Error("Unexpected bundle directory.");
 }
+await rm(webDirectory, { recursive: true, force: true });
 await mkdir(webDirectory, { recursive: true });
 await Promise.all(sharedFiles.map((file) => copyFile(
   path.join(sourceDirectory, file),
@@ -28,21 +26,19 @@ await Promise.all(sharedFiles.map((file) => copyFile(
 )));
 const wordmarkPath = "android-app/android/app/src/main/res/drawable-xxxhdpi/launch_wordmark.png";
 const bundledWordmark = path.join(webDirectory, wordmarkPath);
-await rm(path.join(webDirectory, "launch_wordmark.png"), { force: true });
 await mkdir(path.dirname(bundledWordmark), { recursive: true });
 await copyFile(path.join(sourceDirectory, wordmarkPath), bundledWordmark);
 // Source archives are for maintenance only; ship the files the app can fetch.
 const deckDirectory = path.join(sourceDirectory, "decks");
 const catalog = JSON.parse(await readFile(path.join(deckDirectory, "manifest.json"), "utf8"));
 const examples = JSON.parse(await readFile(path.join(deckDirectory, "example-suggestions.json"), "utf8"));
-const runtimeDecks = ["manifest.json", "example-suggestions.json", ...(examples.parts || []).map(part => part.file), ...catalog.decks.flatMap((deck) => [deck.file, deck.spanishFile].filter(Boolean)),
-  ...(await readdir(deckDirectory)).filter((file) => /^romaji-english-.*\.json(?:\.gz)?$/.test(file))];
+const wordEntries = JSON.parse(await readFile(path.join(deckDirectory, "word-entry-index.json"), "utf8"));
+const runtimeDecks = ["manifest.json", "word-entry-index.json", "example-suggestions.json",
+  ...Object.values(wordEntries.extra || {}),
+  ...(examples.parts || []).flatMap(part => [part.file, part.spanish?.file].filter(Boolean)),
+  ...catalog.decks.flatMap((deck) => [deck.file, deck.spanishFile].filter(Boolean)),
+  ...(await readdir(deckDirectory)).filter((file) => /^romaji-(?:english|spanish)-.*\.json(?:\.gz)?$/.test(file))];
 const bundledDecks = path.join(webDirectory, "decks");
-// Clear the generated copy so older builds cannot leave source archives behind.
-if (!browserBundle && path.resolve(bundledDecks) !== path.resolve(projectDirectory, "www", "decks")) {
-  throw new Error("Unexpected generated deck directory.");
-}
-await rm(bundledDecks, { recursive: true, force: true });
 await mkdir(bundledDecks, { recursive: true });
 await Promise.all(runtimeDecks.map(async (file) => {
   const from = path.resolve(deckDirectory, file), to = path.resolve(bundledDecks, file);

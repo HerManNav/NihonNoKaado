@@ -1,0 +1,16 @@
+{
+  "englishRecords": 115420,
+  "pairedReview": 4097,
+  "editorial-sentence": 46463,
+  "candidate-agreement": 53405,
+  "candidate-disagreement": 11446,
+  "starter-sentence": 9,
+  "starterNoteFallbacks": 4,
+  "editorialLexemeEdits": {
+    "headwordRows": 8941,
+    "annotationPositions": 64870
+  },
+  "localizedTextSets": 111322,
+  "cacheBytes": 12931999,
+  "mostFrequentMissingGlosses": []
+}

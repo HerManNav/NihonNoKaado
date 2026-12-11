@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createController } = require("../example-suggestions.js");
+const { affixKey } = require("../example-search.js");
+const { romajiToHiragana } = require("../deck-core.js");
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -27,17 +29,22 @@ class UiNode {
   append(...nodes) { for (const node of nodes) { if (node.parentNode) node.parentNode.children.splice(node.parentNode.children.indexOf(node), 1); node.parentNode = this; this.children.push(node); } }
   replaceChildren(...nodes) { this.children.forEach(child => { child.parentNode = null; }); this.children = []; this._text = ""; this.append(...nodes); }
   before(node) { if (!this.parentNode) return; const index = this.parentNode.children.indexOf(this); node.parentNode = this.parentNode; this.parentNode.children.splice(index, 0, node); }
+  after(node) { const index = this.parentNode.children.indexOf(this); node.parentNode = this.parentNode; this.parentNode.children.splice(index + 1, 0, node); }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   getAttribute(name) { return this.attributes[name] ?? null; }
   addEventListener(name, callback) { (this.listeners[name] ||= []).push(callback); }
   fire(name, event = {}) { for (const callback of this.listeners[name] || []) callback({target: this, ...event}); }
+  dispatchEvent(event) { this.fire(event.type, event); }
   click() { this.fire("click"); }
   matches(selector) { return selector.split(",").some(item => this.className.split(/\s+/).includes(item.trim().slice(1))); }
   closest(selector) { for (let node = this; node; node = node.parentNode) if (node.matches(selector)) return node; return null; }
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   querySelectorAll(selector) {
-    const selectors = selector.split(",").map(item => item.trim().slice(1)); const found = [];
-    const walk = node => { for (const child of node.children) { if (selectors.some(name => child.className.split(/\s+/).includes(name))) found.push(child); walk(child); } };
+    const selectors = selector.split(",").map(item => item.trim()); const found = [];
+    const walk = node => { for (const child of node.children) {
+      if (selectors.some(name => name.startsWith(".") ? child.matches(name) : child.tagName === name)) found.push(child);
+      walk(child);
+    } };
     walk(this); return found;
   }
 }
@@ -81,25 +88,105 @@ function setupUiGroups() {
   const context = vm.createContext({
     document: {documentElement: {lang: "en"}, createElement: tag => new UiNode(tag),
       createElementNS: (namespace, tag) => { const node = new UiNode(tag); node.namespaceURI = namespace; return node; }},
-    window: {JapaneseExampleSuggestions: {createController}},
+    window: {JapaneseExampleSuggestions: {createController}, JapaneseExampleSearch: {affixKey}},
     wordList, cardForm, japaneseInput, hiraganaInput, exampleService,
     activeExampleGroups: new WeakMap(), exampleControllers: new WeakMap(), exampleStatusId: 0,
     exampleGroupSelector: ".meaning-entry-group, .deck-entry-meaning-group",
     screens: {deck: {hidden: false}, add: {hidden: false}}, editingCardIndex: null,
     hasMatchingDeckWord: () => false,
     renderSpellingSuggestions: host => { suggestionsCalls.push(host); panels[host === wordList ? "inline" : "add"].hidden = true; },
-    compactHiragana: value => value, romajiToHiragana: value => value,
-    refreshExampleFields: () => {}, hiraganaManuallyEdited: false,
+    compactHiragana: value => value.replace(/\s+/g, ""), romajiToHiragana,
+    refreshExampleFields: host => host.querySelectorAll(context.exampleGroupSelector)
+      .forEach(group => context.exampleControllers.get(group)?.refresh()),
+    setupExampleWordLookup() {}, hiraganaManuallyEdited: false, Event,
   });
-  const start = app.indexOf("function setupExampleFields");
+  const start = app.indexOf("function renderSuggestionChoices");
+  const renderEnd = app.indexOf("function renderSpellingSuggestions", start);
+  const setupStart = app.indexOf("function setupEntrySuggestions", renderEnd);
   const end = app.indexOf("function refreshExampleFields", start);
-  vm.runInContext(app.slice(start, end), context);
+  vm.runInContext(app.slice(start, renderEnd) + app.slice(setupStart, end), context);
   context.setupExampleFields(inlineA.group, inlineRow);
   context.setupExampleFields(inlineB.group, inlineRow);
   context.setupExampleFields(standalone.group);
-  return {context, wordList, cardForm, englishMeanings, inlineA, inlineB, standalone, inlineRow, panels, suggestionsCalls, requests,
+  return {context, wordList, cardForm, englishMeanings, inlineA, inlineB, standalone, inlineRow, japaneseInput, hiraganaInput, panels, suggestionsCalls, requests,
     get alternatives() { return alternatives; }};
 }
+
+test("an existing deck match still allows an explicit bound-form correction", async () => {
+  const {context, wordList, inlineRow, inlineA} = setupUiGroups();
+  const corrected = [];
+  context.hasMatchingDeckWord = () => true;
+  context.exampleService.suggest = async () => null;
+  context.exampleService.allSuggestions = async () => [];
+  context.exampleService.alternatives = async ({japanese}) => { corrected.push(japanese); return []; };
+  const word = inlineRow.querySelector(".deck-entry-japanese");
+  const reading = inlineRow.querySelector(".deck-entry-hiragana");
+  const controller = context.exampleControllers.get(inlineA.group);
+  context.activeExampleGroups.set(wordList, inlineA.group);
+
+  await controller.focus();
+  assert.deepEqual(corrected, []);
+
+  word.value = "-nareba arimasen";
+  reading.value = "なればありません";
+  inlineA.meaning.value = "must";
+  controller.refresh();
+  await controller.focus();
+  assert.deepEqual(corrected, ["-nareba arimasen"]);
+});
+
+test("grammar choices appear beside the word and fill the example without focusing it on either form", async () => {
+  const ui = setupUiGroups();
+  ui.context.exampleService.entryOptions = async ({japanese}) => japanese.includes("arimasen")
+    ? [{japanese: "-nakereba narimasen", meaning: "must do", correction: true, grammar: true}]
+    : [{japanese: "-te wa ikemasen", meaning: "must not do", correction: false, grammar: true}];
+  for (const [host, form, word, reading, input, heading, canonical] of [
+    [ui.wordList, ui.inlineA, ui.inlineRow.querySelector(".deck-entry-japanese"),
+      ui.inlineRow.querySelector(".deck-entry-hiragana"), "-nareba arimasen", "Did you mean…?", "-nakereba narimasen"],
+    [ui.cardForm, ui.standalone, ui.japaneseInput, ui.hiraganaInput, "-te wa ikemasen", "Grammar meanings", "-te wa ikemasen"],
+  ]) {
+    const refresh = ui.context.setupEntrySuggestions(word, reading, host);
+    const panel = host.querySelector(".grammar-suggestions");
+    assert.equal(word.parentNode.children[word.parentNode.children.indexOf(word) + 1], panel);
+    word.value = input;
+    form.meaning.value = "";
+    await refresh();
+    assert.equal(panel.querySelector("h3").textContent, heading);
+    panel.querySelector(".spelling-suggestion").click();
+    await ui.context.exampleControllers.get(form.group).wait();
+    assert.equal(word.value, canonical);
+    assert.equal(reading.value, romajiToHiragana(canonical.replace(" wa ", " は ")).replaceAll(" ", ""));
+    assert.ok(form.meaning.value.startsWith("must"));
+    assert.equal(form.romaji.value, examples[0].romaji);
+    assert.equal(panel.hidden, true);
+  }
+});
+
+test("grammar choices discard stale lookups and preserve a saved card's meaning and example", async () => {
+  const ui = setupUiGroups();
+  const slow = deferred();
+  ui.context.editingCardIndex = 0;
+  ui.context.exampleService.entryOptions = ({japanese}) => japanese.startsWith("-nareba") ? slow.promise : [];
+  const refresh = ui.context.setupEntrySuggestions(ui.japaneseInput, ui.hiraganaInput, ui.cardForm);
+  const panel = ui.cardForm.querySelector(".grammar-suggestions");
+  const correction = {japanese: "-nakereba narimasen", meaning: "must do", correction: true};
+  ui.japaneseInput.value = "-nareba arimasen";
+  const pending = refresh();
+  ui.japaneseInput.value = "taberu";
+  await refresh();
+  slow.resolve([correction]);
+  await pending;
+  assert.equal(panel.hidden, true);
+
+  ui.japaneseInput.value = "-nareba arimasen";
+  ui.standalone.meaning.value = "must / have to";
+  ui.standalone.romaji.value = "my own example";
+  await refresh();
+  panel.querySelector(".spelling-suggestion").click();
+  assert.equal(ui.japaneseInput.value, correction.japanese);
+  assert.equal(ui.standalone.meaning.value, "must / have to");
+  assert.equal(ui.standalone.romaji.value, "my own example");
+});
 
 function deferred() {
   let resolve, reject;
@@ -125,6 +212,19 @@ const examples = [
   {romaji: "asagohan wo tabemashita ka?", hiragana: "あさごはんをたべましたか。", english: "Did you eat breakfast?"},
   {romaji: "kono resutoran de tabeyou.", hiragana: "このレストランでたべよう。", english: "Let's eat at this restaurant."},
 ];
+
+test("only an unchanged annotated suggestion supplies positional meanings", async () => {
+  const annotated = {...examples[0], wordMeanings: [{romaji: "ringo", meaning: "apple"}]};
+  const {controller, fields} = harness({allSuggestions: async () => [annotated]});
+  fields[0].value = "my own example";
+  await controller.inspect();
+  assert.equal(controller.currentAnnotatedExample(), null);
+  await controller.next();
+  assert.equal(controller.currentAnnotatedExample(), annotated);
+  fields[2].value = "A different translation";
+  controller.refresh();
+  assert.equal(controller.currentAnnotatedExample(), null);
+});
 
 test("editing loads the current example counter without replacing the saved fields", async () => {
   for (const [saved,expected] of [[examples[1],{position:2,total:3}],
@@ -386,7 +486,7 @@ test("arrow UI exposes accessible labels, a live counter, and keyboard order", (
   assert.match(setup, /counter\.textContent = `\$\{position\}\/\$\{total\}`/);
   assert.match(app, /const previousButton = group\?\.querySelector\("\.example-previous-button"\)/);
   assert.match(app, /const nextButton = group\?\.querySelector\("\.example-next-button"\)/);
-  assert.match(app, /isExampleRomajiField[\s\S]*?previousButton && !previousButton\.disabled \? previousButton/);
+  assert.match(app, /isExampleRomajiField\) \{\s*event\.preventDefault\(\);\s*group\?\.querySelector\("\.deck-entry-example-english"\)\?\.focus\(\)/);
   assert.match(app, /isPreviousButton\) \{\s*event\.preventDefault\(\);[\s\S]*?nextButton && !nextButton\.disabled \? nextButton/);
   assert.match(app, /if \(\(isPreviousButton \|\| isNextButton\) && \(event\.key === "Enter" \|\| event\.key === " "\)\) return/);
   assert.match(styles, /\.example-romaji-control\s*\{[^}]*align-items:\s*flex-end/);

@@ -897,7 +897,7 @@
     {
       "japanese": "you",
       "hiragana": "よう",
-      "english": "appearance, manner, way",
+      "english": "appearance, manner, way; it seems (in you da)",
       "examples": [
         {
           "romaji": "ame ga furu you da.",
@@ -924,13 +924,13 @@
             },
             {
               "romaji": "you",
-              "meaning": "appearance",
-              "entryId": "01114_you",
+              "meaning": "you da (it seems or looks as if)",
+              "entryId": "26593_youda",
               "senseNumber": 1
             },
             {
               "romaji": "da",
-              "meaning": "is",
+              "meaning": "plain copula completing you da",
               "entryId": "09496_da",
               "senseNumber": 1
             }
@@ -994,7 +994,7 @@
             },
             {
               "romaji": "okiteimashita",
-              "meaning": "past progressive of okiru (stay awake) (okite + imashita: -te form + iru, polite past continuing action or state) Formation: okiru → okitei- (stem) + -mashita (polite past).",
+              "meaning": "was awake (polite past state with okite + imashita, from okiru) Formation: okite (-te form) + i- (stem of iru) + -mashita (polite past).",
               "entryId": "00521_okiru"
             }
           ]
@@ -1150,7 +1150,7 @@
             },
             {
               "romaji": "sundeimasu",
-              "meaning": "progressive of sumu (live) (sunde + imasu: -te form + iru, polite continuing action or state) Formation: sumu → sundei- (stem) + -masu (polite non-past).",
+              "meaning": "live, reside (polite continuing state with sunde + imasu, from sumu) Formation: sunde (-te form) + i- (stem of iru) + -masu (polite non-past).",
               "entryId": "00673_sumu",
               "senseNumber": 1
             }

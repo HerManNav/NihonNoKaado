@@ -86,6 +86,23 @@ test('custom joined and spaced examples retain grammatical analysis and position
   assert.match(second.wordMeanings.find(word=>word.romaji==='matteite').meaning,/continuing form of matsu/);
 });
 
+test('custom Spanish requests annotate the continuing verb in both spellings and keep neighboring words distinct', async () => {
+  const data = JSON.parse(gunzipSync(fs.readFileSync(path.join(root, 'romaji-spanish-jmdict-2026-11-02.json.gz'))));
+  const spanish = createService({loadCorpus: () => ({format: 1, records: []}), loadLookup: () => data,
+    findWordMeanings: forms.findWordMeanings, normalizeWordMeanings: core.normalizeWordMeanings});
+  for (const words of [['matteite'], ['matte', 'ite']]) {
+    const romaji = `ashita ${words.join(' ')} kudasai.`;
+    const example = await spanish.analyze({romaji, english: 'Espere mañana, por favor.'},
+      {...context(words.join(' '), 'esperar'), language: 'es'});
+    const meanings = Object.fromEntries(example.wordMeanings.map(word => [word.romaji, word.meaning]));
+    assert.equal(meanings.ashita, 'mañana');
+    for (const word of words) {
+      assert.match(meanings[word], /construcción -te iru de matsu — esperar.*petición cortés/);
+    }
+  }
+  assert.deepEqual(forms.findWordMeanings('samukuteite', data), []);
+});
+
 test('construction routes refer to real, sense-linked verb occurrences and add less than 20 KB',()=> {
   assert.ok(Object.keys(manifest.constructions).length>100);
   assert.ok(Buffer.byteLength(JSON.stringify(manifest.constructions))<20_000);
@@ -114,11 +131,11 @@ test('construction index builder checks lemma aliases and sense IDs rather than 
 });
 
 test('construction spelling metadata preserves source romaji and lexical senses without duplicating sentences',async()=> {
-  const {buildConstructionSpellings} = await import('../scripts/build-example-constructions.mjs');
-  const generated = await buildConstructionSpellings(manifest,loadPart);
+  const {buildBilingualConstructionSpellings} = await import('../scripts/build-example-constructions.mjs');
+  const generated = await buildBilingualConstructionSpellings(manifest,loadPart);
   assert.deepEqual(generated,manifest.constructionSpellings);
-  assert.ok(generated.length>200);
-  assert.ok(Buffer.byteLength(JSON.stringify(generated))<40_000);
+  assert.ok(generated.length>400);
+  assert.ok(Buffer.byteLength(JSON.stringify(generated))<80_000);
   for (const row of generated) {
     assert.ok(row.japanese && row.meaning && row.language);
     assert.ok(manifest.constructions[search.wordKey(row.japanese)]);
@@ -126,6 +143,7 @@ test('construction spelling metadata preserves source romaji and lexical senses 
   }
   const wait = generated.find(row=>row.japanese==='matteite' && row.meaning==='to wait');
   assert.ok(wait);
+  assert.ok(generated.some(row => row.japanese === 'matteite' && row.language === 'es' && /esperar/.test(row.meaning)));
   const overflow = generated.find(row=>row.japanese==='afureteite');
   assert.ok(search.senseScore('flood',overflow.meaningAliases.join(' / ')));
 });

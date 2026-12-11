@@ -7,7 +7,7 @@
     </item>
     <item android:drawable="@drawable/launch_kana_stack"
         android:width="288dp" android:height="288dp" android:gravity="center" />
-    <item android:drawable="@drawable/launch_wordmark"
-        android:width="200dp" android:height="80dp" android:gravity="bottom|center_horizontal"
-        android:bottom="12dp" />
+    <item android:drawable="@drawable/launch_branding"
+        android:width="@dimen/launch_branding_width" android:height="@dimen/launch_branding_height"
+        android:gravity="bottom|center_horizontal" android:bottom="@dimen/launch_branding_bottom" />
 </layer-list>

@@ -784,5 +784,11 @@
     "english": "I graduated from high school.",
     "originalRomaji": "koutougakkou wo sotsugyoushita.",
     "correctedRomaji": "koutougakkou wo sotsugyou shita."
+  },
+  {
+    "hiragana": "のーべるしょうをじゅしょうした。",
+    "english": "He received the Nobel Prize.",
+    "originalRomaji": "noo beru shou wo jushou shita.",
+    "correctedRomaji": "nooberushou wo jushou shita."
   }
 ]

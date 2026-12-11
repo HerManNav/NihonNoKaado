@@ -5,6 +5,10 @@
 
 const WORD = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
 const FURIGANA = /\{[^{}|]+\|([^{}]+)\}/g;
+const CLOCK_FURIGANA = /\{([〇零一二三四五六七八九]|[一二]?十[一二三四五六七八九]?)時\|([^{}]+)\}/g;
+const CLOCK_DIGITS = '〇一二三四五六七八九';
+const CLOCK_WORDS = 'midnight one two three four five six seven eight nine ten eleven twelve'.split(' ');
+const splitIchidanEndings = {te:'て', ta:'た', tai:'たい', tara:'たら'};
 const ENGLISH_STOP = new Set('a an and are as at be been being by can did do does for from had has have he her him his i in is it its me my of on or our she that the their them there they this to was were we will with you your'.split(' '));
 const SENSE_STOPS = new Set('to a an the of in on at by with for from as is are be being used means mean indicates marks marker expression expresses something someone thing things person people another other form can also often usually certain indicates where when who what how action state'.split(' '));
 
@@ -154,6 +158,24 @@ function visibleTokens(romaji) {
     offset = token.end;
     return token;
   });
+}
+
+function sourceClockReadings(pieces) {
+  const readings = new Map();
+  for (const piece of pieces) {
+    for (const match of piece.written.matchAll(CLOCK_FURIGANA)) {
+      const [, written, kana] = match;
+      const [tensOrUnits, units] = written.replace('零', '〇').split('十');
+      const first = CLOCK_DIGITS.indexOf(tensOrUnits);
+      const hour = units === undefined ? first : (tensOrUnits ? first : 1) * 10 + (units ? CLOCK_DIGITS.indexOf(units) : 0);
+      if (hour < 0 || hour > 24) continue;
+      const start = piece.start + letters(kanaToRomaji(cleanKana(piece.written.slice(0, match.index)))).length;
+      const end = start + letters(kanaToRomaji(kana)).length;
+      const meaning = hour > 12 || hour === 0 ? `${String(hour).padStart(2, '0')}:00` : `${CLOCK_WORDS[hour]} o'clock`;
+      readings.set(start, {end, meaning, entryId: piece.entryId});
+    }
+  }
+  return readings;
 }
 
 function definition(entry, number) {
@@ -490,21 +512,255 @@ function jmdictCandidate(token, jmdict) {
   return { romaji:key, meaning:heads[0][0], alternatives:heads.map(item => item[0]) };
 }
 
-/** Annotate every UI-visible romaji word of one default-deck example. */
-export function annotateExample({ card, example, sourceEntry, sourceExample, entriesById, indexById, jmdict }) {
+function writtenGrammarMeaning(tokens, index, pieces, piece, indexById) {
+  const {romaji, start, end} = tokens[index];
+  if (!['da', 'koto', 'no'].includes(romaji) || piece?.start !== start || piece.end !== end) return;
+  const pieceIndex = pieces.indexOf(piece);
+  const previous = tokens[index - 1]?.romaji;
+  const next = tokens[index + 1]?.romaji;
+  const before = pieces[pieceIndex - 1];
+  if (!previous || !before || /[。、！？「」『』：；]$/.test(before.written)) return;
+
+  if (romaji === 'da' && !piece.entryId && /^だ[。、！？「」『』：；]*$/.test(piece.written)) {
+    return {romaji, entryId: '09496_da', senseNumber: 1, meaning: 'plain copula (is, am, are)'};
+  }
+
+  const tags = getIndexRow(indexById, before.entryId)?.pos_tags || [];
+  const verbalPredicate = tags.some(tag => tag.startsWith('verb-') && tag !== 'verb-suru')
+    || before.entryId === '09496_da';
+  const adjectivalPredicate = tags.includes('adjective-i');
+  if (romaji === 'koto' && !piece.entryId && piece.written === 'こと'
+      && /^(?:ga|wa|wo|mo|de|ni|nado|kara|dake|to)$/.test(next || '')) {
+    if (previous === 'no' && before.entryId === '09472_no') {
+      return {romaji, entryId: '01164_koto', senseNumber: 1, meaning: 'thing, matter, or issue (abstract)'};
+    }
+    if (verbalPredicate || (adjectivalPredicate && tokens[index - 2]?.romaji === 'ga')) {
+      return {romaji, entryId: '01164_koto', senseNumber: 2, meaning: 'nominalizer'};
+    }
+  }
+
+  if (romaji === 'no' && piece.written === 'の' && piece.entryId === '09472_no'
+      && (verbalPredicate || adjectivalPredicate || before.written === 'な')) {
+    const following = pieces[pieceIndex + 1];
+    if (next === 'ka' && following?.entryId === '09473_ka' && following.written === 'か') {
+      return {romaji, entryId: '09472_no', senseNumber: 3, meaning: 'part of no ka, which frames a direct or embedded question'};
+    }
+    if (next === 'darou' && following?.written.startsWith('だろう')) {
+      return {romaji, entryId: '09472_no', senseNumber: 3, meaning: 'part of no darou, which expresses a guess or uncertainty'};
+    }
+  }
+}
+
+function alignsWrittenEndings(pieces, romanized, visible) {
+  if (romanized === visible) return true;
+  if (romanized.length !== visible.length) return false;
+  const topicStarts = new Set(pieces.filter(piece => piece.entryId === '00079_ha' && piece.written === 'は')
+    .map(piece => piece.start));
+  return romanized.replace(/ha/g, (reading, offset) =>
+    topicStarts.has(offset) && visible.startsWith('wa', offset) ? 'wa' : reading) === visible;
+}
+
+function matchesWrittenPast(entry, stem) {
+  const past = entry?.conjugation?.forms?.find(form => form.label === 'Past')?.affirmative;
+  return Boolean(past && cleanKana(past) === `${cleanKana(stem)}た`
+    && past.replace(FURIGANA, '$1') === `${stem.replace(FURIGANA, '$1')}た`);
+}
+
+function writtenEndingMeaning(tokens, index, pieces, piece, indexById, entriesById, sourceEntry) {
+  const {romaji, start, end} = tokens[index];
+  if (!['na', 'shi', 'ta'].includes(romaji) || piece?.start !== start || piece.end !== end) return;
+  const pieceIndex = pieces.indexOf(piece);
+  const before = pieces[pieceIndex - 1];
+  if (!before || before.end !== start || /[。、！？「」『』：；]$/.test(before.written)) return;
+  const tags = getIndexRow(indexById, before.entryId)?.pos_tags || [];
+  const following = tokens[index + 1]?.romaji;
+
+  if (romaji === 'na' && piece.written === 'な' && (!piece.entryId || piece.entryId === '09497_na') && following) {
+    const explanatory = /^(?:no|node|noni)$/.test(following);
+    if (tags.includes('adjective-na') || (explanatory && tags.includes('noun'))) {
+      const meaning = explanatory ? 'attributive copula before no, node, or noni'
+        : 'attributive form of copula';
+      return {romaji, meaning, entryId: '09497_na', senseNumber: 1};
+    }
+  }
+
+  if (romaji === 'shi' && /^し[、。]*$/.test(piece.written) && (!piece.entryId || piece.entryId === '00392_suru')) {
+    if (tags.includes('verb-suru')) {
+      return {romaji, meaning: 'continuative stem of suru (forms the verb with the preceding word)',
+        entryId: '00392_suru', senseNumber: 1};
+    }
+    if (before.entryId === '00422_wo' && (piece.written === 'し、'
+        || /^(?:nagara|nakereba|nakerebanaranai|nakute|hajime|tsuzuke|oe)/.test(following || ''))) {
+      return {romaji, meaning: 'continuative stem of suru (do)', entryId: '00392_suru', senseNumber: 1};
+    }
+  }
+
+  if (romaji === 'ta' && /^た[。、！？「」『』：；]*$/.test(piece.written) && !piece.entryId
+      && (matchesWrittenPast(getEntry(entriesById, before.entryId), before.written)
+        || matchesWrittenPast(sourceEntry, before.written))) {
+    return {romaji, meaning: 'plain past ending -ta'};
+  }
+}
+
+const directionalForms = {
+  kuru: [/^(?:くる|来る)$/, '00254_kuru', 'auxiliary kuru after the te-form (motion or change toward the viewpoint)'],
+  kita: [/^(?:きた|来た)$/, '00254_kuru', 'past of auxiliary kuru after the te-form (motion or change toward the viewpoint)'],
+  kimasu: [/^(?:きます|来ます)$/, '00254_kuru', 'polite form of auxiliary kuru after the te-form (motion or change toward the viewpoint)'],
+  kimashita: [/^(?:きました|来ました)$/, '00254_kuru', 'polite past of auxiliary kuru after the te-form (motion or change toward the viewpoint)'],
+  kite: [/^(?:きて|来て)$/, '00254_kuru', 'te-form of auxiliary kuru before iru (motion or development toward the viewpoint)'],
+  iku: [/^(?:いく|行く)$/, '00119_iku', 'auxiliary iku after the te-form (away from the viewpoint or onward)'],
+  itta: [/^(?:いった|行った)$/, '00119_iku', 'past of auxiliary iku after the te-form (away from the viewpoint or onward)'],
+  ikimasu: [/^(?:いきます|行きます)$/, '00119_iku', 'polite form of auxiliary iku after the te-form (away from the viewpoint or onward)'],
+  ikimashita: [/^(?:いきました|行きました)$/, '00119_iku', 'polite past of auxiliary iku after the te-form (away from the viewpoint or onward)'],
+};
+
+function writtenDirectionalMeaning(token, piece, pieces, indexById, english) {
+  if (!Object.hasOwn(directionalForms, token.romaji) || piece?.start !== token.start || piece.end !== token.end) return;
+  const [spelling, entryId, general] = directionalForms[token.romaji];
+  if (piece.entryId && piece.entryId !== entryId) return;
+  const written = piece.written.replace(/\{([^|{}]+)\|[^{}]+\}/g, '$1').replace(/[。、！？「」『』：；]+$/g, '');
+  if (!spelling.test(written)) return;
+  const pieceIndex = pieces.indexOf(piece);
+  const before = pieces[pieceIndex - 1];
+  if (!before || before.end !== token.start || !/[てで]$/.test(before.written)
+      || !getIndexRow(indexById, before.entryId)?.pos_tags?.some(tag => tag.startsWith('verb-'))) return;
+  if (token.romaji === 'kite' && !/^い(?:る|た|て|ます|ました|ない|なかった|ません)/.test(pieces[pieceIndex + 1]?.written || '')) return;
+  let meaning = general;
+  if (token.romaji === 'kita') {
+    if (before.entryId === '00119_iku' && before.surface === 'いって') meaning = 'came back after going somewhere (itte kita)';
+    else if (before.entryId === '00508_kaeru') meaning = 'came back (past of kuru after the te-form of kaeru)';
+    else if (before.entryId === '00474_wasureru') meaning = 'came without bringing it (with wasurete, left it behind)';
+    else if (/\b(?:for many years|over time|gradually|has been getting|have been getting)\b/i.test(english)
+        || ['01970_naru', '01183_fueru'].includes(before.entryId)) {
+      meaning = 'past of auxiliary kuru after the te-form (a change or activity leading up to the point described)';
+    }
+  }
+  return {romaji: token.romaji, entryId, meaning};
+}
+
+function contextualTeMo(tokens, pieces, words, indexById, english) {
+  const concession = /\b(?:even if|even though|although|no matter|regardless of|despite|however (?:much|hard|far))\b/i.test(english);
+  const permission = /\b(?:may|allowed|okay|fine|all right|can (?:I|you|we)|no need|don['’]t have to|doesn['’]t have to)\b/i.test(english);
+  if (!concession && !permission) return 0;
+  const grammaticalHead = id => getIndexRow(indexById, id)?.pos_tags?.some(tag => tag.startsWith('verb-') || tag === 'adjective-i');
+  const candidates = [];
+  let corrected = 0;
+  const update = (index, note, split) => {
+    const word = words[index];
+    if (split) {
+      word.meaning = note;
+      delete word.senseNumber;
+    } else {
+      word.meaning += `; ${note}`;
+    }
+    corrected++;
+  };
+  for (const [index, token] of tokens.entries()) {
+    const split = token.romaji === 'mo';
+    const form = split ? tokens[index - 1]?.romaji : token.romaji.slice(0, -2);
+    if (!form || !/[td]e$/.test(form) || !token.romaji.endsWith('mo')) continue;
+    const pieceIndex = pieces.findIndex(piece => piece.start === token.start && piece.end === token.end);
+    if (pieceIndex < 0) continue;
+    const piece = pieces[pieceIndex];
+    const written = piece.written.replace(/[。、！？「」『』：；]+$/g, '');
+    if (split) {
+      const before = pieces[pieceIndex - 1];
+      if (written !== 'も' || !before || before.end !== token.start || !/[てで]$/.test(before.written)) continue;
+      const previousWord = words[index - 1];
+      const resolvedHead = /(?:^|[\s;(])(?:-te form|te-form) of\b/.test(previousWord?.meaning ?? '')
+        ? previousWord.entryId : undefined;
+      const head = before.entryId || (before.written === 'て' ? pieces[pieceIndex - 2]?.entryId : resolvedHead);
+      if (!grammaticalHead(head)) continue;
+    } else if (!/[てで]も$/.test(written) || !grammaticalHead(piece.entryId)) {
+      continue;
+    }
+    const next = tokens[index + 1]?.romaji || '';
+    if (/^(?:ii(?:desu)?|yoroshii(?:desu)?|kamawanai|kamaimasen|daijoubu(?:desu)?)$/.test(next)) {
+      const after = pieces[pieceIndex + 1]?.written.replace(/\{([^|{}]+)\|[^{}]+\}/g, '$1') || '';
+      if (permission && !/[。、！？]$/.test(piece.written)
+          && /^(?:いい|良い|よろしい|宜しい|構わ|かまわ|大丈夫|だいじょうぶ)/.test(after)) {
+        const note = /^(?:ii|yoroshii)/.test(next)
+          ? (form.endsWith('nakute') ? 'part of -nakute mo ii (no obligation)' : 'part of -te mo ii (permission)')
+          : (form.endsWith('nakute') ? 'doing without the preceding action is acceptable' : 'the preceding action is acceptable');
+        update(index, note, split);
+      }
+      continue;
+    }
+    candidates.push([index, form, split]);
+  }
+  if (concession && (candidates.length === 1 || new Set(candidates.map(([, form]) => form)).size === 1)) {
+    for (const [index, , split] of candidates) update(index, 'marks a concession (even if or even though)', split);
+  }
+  return corrected;
+}
+
+/** Annotate every UI-visible romaji word of an example. */
+export function annotateExample({ card, example, sourceEntry, sourceExample, entriesById, indexById, jmdict, resultStateForms }) {
   const tokens = visibleTokens(example?.romaji);
   const { pieces, romanized } = sourcePieces(sourceExample?.japanese);
   const visible = tokens.map(token => letters(token.romaji)).join('');
+  const writtenEndingsAligned = !card && alignsWrittenEndings(pieces, romanized, visible);
   const review = [];
+  let resultStatePositions = 0;
+  let ownerStemPositions = 0;
+  let directionalPositions = 0;
   if (romanized !== visible) review.push({ type: 'alignment', romaji: example?.romaji, source: sourceExample?.japanese, romanized, visible });
-  const wordMeanings = tokens.map((token, index) => {
+  let wordMeanings = tokens.map((token, index) => {
     const overlaps = pieces.filter(piece => piece.end > token.start && piece.start < token.end)
       .map(piece => ({piece, length: Math.min(piece.end, token.end) - Math.max(piece.start, token.start)}))
       .sort((a,b) => b.length - a.length);
     const linked = overlaps.find(item => item.piece.entryId)?.piece;
     const best = linked || overlaps[0]?.piece;
+    if (!card && romanized === visible) {
+      const grammar = writtenGrammarMeaning(tokens, index, pieces, best, indexById);
+      if (grammar) return grammar;
+    }
+    if (writtenEndingsAligned) {
+      const ending = writtenEndingMeaning(tokens, index, pieces, best, indexById, entriesById, sourceEntry);
+      if (ending) return ending;
+      const direction = writtenDirectionalMeaning(token, best, pieces, indexById, sourceExample.english);
+      if (direction) {
+        directionalPositions++;
+        return direction;
+      }
+    }
+    if (resultStateForms && Object.hasOwn(resultStateForms, token.romaji) && !linked
+        && romanized === visible && best?.start === token.start && best.end === token.end) {
+      const [written, meaning] = resultStateForms[token.romaji];
+      if (best.written.trim().replace(/^[「『]|[」』。、！？]+$/g, '') === written) {
+        resultStatePositions++;
+        return {romaji:token.romaji, meaning, entryId:'01970_naru', senseNumber:1};
+      }
+    }
     let entry = getEntry(entriesById, best?.entryId) || indexStub(getIndexRow(indexById, best?.entryId));
     let surface = best?.surface || '';
+    const followingToken = tokens[index + 1]?.romaji;
+    let ownerStem = false;
+    if (!card && romanized === visible && best?.entryId && best.start === token.start && best.end === token.end
+        && entry?.id !== sourceEntry?.id && sourceEntry?.part_of_speech?.includes('ichidan')
+        && sourceExample.sense_numbers?.length === 1 && definition(sourceEntry, Number(sourceExample.sense_numbers[0]))
+        && Object.hasOwn(splitIchidanEndings, followingToken)
+        && grammaticalForm(entry, surface) === 'imperative') {
+      const polite = sourceEntry.conjugation?.forms?.find(form => form.label === 'Present polite')?.affirmative;
+      const nextWritten = pieces[pieces.indexOf(best) + 1]?.written;
+      ownerStem = cleanKana(polite) === `${surface}ます` && Boolean(nextWritten?.startsWith(splitIchidanEndings[followingToken]));
+      if (ownerStem) {
+        entry = sourceEntry;
+        ownerStemPositions++;
+      }
+    }
+    if (!ownerStem && writtenEndingsAligned && followingToken === 'ta' && best?.entryId
+        && best.start === token.start && best.end === token.end && entry?.id !== sourceEntry?.id
+        && getIndexRow(indexById, best.entryId)?.pos_tags?.includes('noun')
+        && sourceExample.sense_numbers?.length === 1 && definition(sourceEntry, Number(sourceExample.sense_numbers[0]))
+        && matchesWrittenPast(sourceEntry, best.written)) {
+      const after = pieces[pieces.indexOf(best) + 1];
+      if (after?.start === token.end && /^た[。、！？「」『』：；]*$/.test(after.written)) {
+        entry = sourceEntry;
+        ownerStem = true;
+        ownerStemPositions++;
+      }
+    }
     if (!entry && !best?.entryId && sourceEntry &&
       (letters(readingRomaji(sourceEntry)) === letters(token.romaji)
       || (sourceEntry.conjugation?.forms || []).some(form => [form.affirmative,form.negative].some(value => letters(kanaToRomaji(cleanKana(value))) === letters(token.romaji))))) {
@@ -539,11 +795,26 @@ export function annotateExample({ card, example, sourceEntry, sourceExample, ent
     const selection = selectSense(entry, { card, sourceEntry, sourceExample, token, tokens, index, sourcePiece:best });
     if (!selection.confident) review.push({ type:selection.reason || 'sense', index, romaji:token.romaji, entryId:entry.id, scores:selection.scores });
     if (best?.entryId && overlaps.some(item => item.piece.entryId && item.piece.entryId !== best.entryId)) review.push({ type:'multiple links', index, romaji:token.romaji });
-    const item = { romaji:token.romaji, meaning:formatMeaning(entry, selection, surface, sourceExample?.english) };
+    const meaning = ownerStem ? `stem of ${readingRomaji(entry)} (${oneGloss(selection.def.gloss, sourceExample.english)})`
+      : formatMeaning(entry, selection, surface, sourceExample?.english);
+    const item = { romaji:token.romaji, meaning };
     if (entry.id) item.entryId = entry.id;
     if (!entry.indexOnly && selection.def?.sense_number) item.senseNumber = Number(selection.def.sense_number);
     return item;
   });
-  void card;
-  return { wordMeanings, review };
+  let clockPositions = 0;
+  if (!card && romanized === visible && sourceExample?.japanese?.includes('時|')) {
+    const readings = sourceClockReadings(pieces);
+    wordMeanings = wordMeanings.map((word, index) => {
+      const {start, end} = tokens[index];
+      const clock = readings.get(start);
+      if (!clock || clock.end !== end || word.meaning === clock.meaning) return word;
+      clockPositions++;
+      if (clock.entryId && clock.entryId === word.entryId) return {...word, meaning: clock.meaning};
+      return {romaji: word.romaji, meaning: clock.meaning};
+    });
+  }
+  const concessivePositions = writtenEndingsAligned
+    ? contextualTeMo(tokens, pieces, wordMeanings, indexById, sourceExample.english) : 0;
+  return { wordMeanings, review, clockPositions, resultStatePositions, ownerStemPositions, directionalPositions, concessivePositions };
 }

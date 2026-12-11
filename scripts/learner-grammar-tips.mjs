@@ -1,5 +1,5 @@
 // Deterministic explanations and word boundaries shared by both deck builders.
-export function applyLearnerGrammarTips(example, language, components) {
+export function applyLearnerGrammarTips(example, language, components, sourceWords) {
   const es = language === 'es';
   const words = example.wordMeanings;
   const spans = [...example.romaji.matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g)];
@@ -19,7 +19,13 @@ export function applyLearnerGrammarTips(example, language, components) {
         : es ? 'Entregar (forma humilde): otodoke (o- formal + todoke, raíz de todokeru: entregar) + shimasu (presente formal de suru: hacer).' : 'Deliver (humble form): otodoke (polite o- + todoke, stem of todokeru: deliver) + shimasu (polite non-past of suru: do).';
     } else {
       const stem = stems.find(s=>word.romaji.startsWith(s) && /^(?:suru|shita|shimasu|shimashita|shinai|shinakatta|shimasen|shimasendeshita|shite(?:iru|imasu|ita|imashita)?|sareta|sareru|sarete(?:iru|imasu)?)$/.test(word.romaji.slice(s.length)));
-      if (stem && /(?:Base compound|Verbo base):/.test(meaning)) parts = [stem, word.romaji.slice(stem.length)];
+      if (stem) {
+        const ending = word.romaji.slice(stem.length);
+        const split = sourceWords
+          ? sourceWords[output.length]?.romaji === stem && sourceWords[output.length + 1]?.romaji === ending
+          : /(?:Base compound|Verbo base):/.test(meaning);
+        if (split) parts = [stem, ending];
+      }
     }
     const question = /^(.*(?:masu|mashita|masen))ka$/.exec(word.romaji);
     if (question) parts = [question[1], 'ka'];
@@ -28,7 +34,14 @@ export function applyLearnerGrammarTips(example, language, components) {
       const lemma = word.entryId?.slice(6) || ({ikimashitaka:'iku',dekimasuka:'dekiru',yomimasuka:'yomu'})[word.romaji];
       if (lemma && lemma !== word.romaji) {
         const form = es ? ({mashita:'pasado formal',masen:'negativo formal',masu:'presente/futuro formal'})[polite[2]] : ({mashita:'polite past',masen:'polite negative',masu:'polite non-past'})[polite[2]];
-        meaning += es ? ` Formación: ${lemma} → ${polite[1]}- (raíz) + -${polite[2]} (${form}).` : ` Formation: ${lemma} → ${polite[1]}- (stem) + -${polite[2]} (${form}).`;
+        const continuing = /^(.*(?:te|de))i$/.exec(polite[1]);
+        if (continuing && /-te(?: form)? \+ iru\b/.test(meaning)) {
+          meaning += es
+            ? ` Formación: ${continuing[1]} (forma en -te) + i- (raíz de iru) + -${polite[2]} (${form}).`
+            : ` Formation: ${continuing[1]} (-te form) + i- (stem of iru) + -${polite[2]} (${form}).`;
+        } else {
+          meaning += es ? ` Formación: ${lemma} → ${polite[1]}- (raíz) + -${polite[2]} (${form}).` : ` Formation: ${lemma} → ${polite[1]}- (stem) + -${polite[2]} (${form}).`;
+        }
       }
     }
     if (question) meaning += es ? ' ka: partícula interrogativa.' : ' ka: question particle.';

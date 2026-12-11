@@ -1,0 +1,44 @@
+{
+  "continuingFormLabels": {
+    "progressive": "-te iru form",
+    "past progressive": "past -te iru form",
+    "negative progressive": "negative -te iru form",
+    "negative past progressive": "negative past -te iru form"
+  },
+  "suruForms": {
+    "sareru": ["sareru, the passive or honorific form of suru", "sareru, forma pasiva u honorífica de suru"],
+    "sare": ["stem of sareru, the passive or honorific form of suru", "raíz de sareru, forma pasiva u honorífica de suru"],
+    "sareta": ["past of sareru, the passive or honorific form of suru", "pasado de sareru, forma pasiva u honorífica de suru"],
+    "sarete": ["te-form of sareru, the passive or honorific form of suru", "forma en -te de sareru, forma pasiva u honorífica de suru"],
+    "sareteiru": ["continuing form of sareru (sarete + iru), the passive or honorific form of suru", "forma continuada de sareru (sarete + iru), forma pasiva u honorífica de suru"],
+    "sareteita": ["past continuing form of sareru (sarete + ita), the passive or honorific form of suru", "pasado de la forma continuada de sareru (sarete + ita), forma pasiva u honorífica de suru"],
+    "sareteinai": ["negative continuing form of sareru (sarete + inai), the passive or honorific form of suru", "forma continuada negativa de sareru (sarete + inai), forma pasiva u honorífica de suru"],
+    "sareteimasu": ["polite continuing form of sareru (sarete + imasu), the passive or honorific form of suru", "forma continuada de cortesía de sareru (sarete + imasu), forma pasiva u honorífica de suru"],
+    "saremasu": ["polite form of sareru, the passive or honorific form of suru", "forma de cortesía de sareru, forma pasiva u honorífica de suru"],
+    "saremashita": ["polite past of sareru, the passive or honorific form of suru", "pasado de cortesía de sareru, forma pasiva u honorífica de suru"],
+    "sarenai": ["negative form of sareru, the passive or honorific form of suru", "forma negativa de sareru, forma pasiva u honorífica de suru"],
+    "sarenakatta": ["past negative of sareru, the passive or honorific form of suru", "pasado negativo de sareru, forma pasiva u honorífica de suru"],
+    "saremasen": ["polite negative of sareru, the passive or honorific form of suru", "negativa de cortesía de sareru, forma pasiva u honorífica de suru"],
+    "saretara": ["conditional -tara form of sareru, the passive or honorific form of suru", "condicional en -tara de sareru, forma pasiva u honorífica de suru"]
+  },
+  "resultStateForms": {
+    "ninatta": ["になった","entered the resulting state (ni + past of naru, to become)","pasó al estado indicado (ni + pasado de naru, llegar a ser)"],
+    "ninatte": ["になって","enters the resulting state and links to what follows (ni + te-form of naru)","pasa al estado indicado y enlaza con lo que sigue (ni + forma en -te de naru)"],
+    "ninatteiru": ["になっている","is in the resulting state (ni + natte iru, the continuing form of naru)","está en el estado resultante (ni + natte iru, forma continuada de naru)"],
+    "ninatteita": ["になっていた","was in the resulting state (ni + natte ita, the past continuing form of naru)","estaba en el estado resultante (ni + natte ita, pasado de la forma continuada de naru)"],
+    "ninatteinai": ["になっていない","is not in the resulting state (ni + natte inai, the negative continuing form of naru)","no está en el estado resultante (ni + natte inai, forma continuada negativa de naru)"],
+    "ninatteimasu": ["になっています","is in the resulting state (ni + natte imasu, the polite continuing form of naru)","está en el estado resultante (ni + natte imasu, forma continuada de cortesía de naru)"],
+    "ninattara": ["になったら","when or if it reaches that state (ni + -tara conditional of naru)","cuando o si pasa a ese estado (ni + condicional en -tara de naru)"]
+  },
+  "splitEndings": {
+    "ta": ["plain past ending -ta", "terminación de pasado llano -ta"],
+    "te": ["connective ending -te", "terminación de enlace -te"],
+    "tai": ["desiderative ending -tai (want to do something)", "terminación desiderativa -tai (querer hacer algo)"],
+    "tara": ["conditional ending -tara (if or when)", "terminación condicional -tara (si o cuando)"],
+    "teori": ["te-form plus ori, linking a continuing action or state to the next clause", "forma en -te más ori, que enlaza una acción o estado continuado con la oración siguiente"],
+    "rareru": ["ending -rareru (passive, potential, or honorific form)", "terminación -rareru (forma pasiva, potencial u honorífica)"],
+    "rarete": ["te-form of the ending -rareru", "forma en -te de la terminación -rareru"],
+    "rareta": ["past of the ending -rareru", "pasado de la terminación -rareru"],
+    "yasui": ["verb suffix meaning easy to do or likely to happen", "sufijo verbal que indica facilidad o probabilidad"]
+  }
+}

@@ -897,7 +897,7 @@
     {
       "japanese": "you",
       "hiragana": "よう",
-      "english": "appearance, manner, way",
+      "english": "appearance, manner, way; it seems (in you da)",
       "examples": [
         {
           "romaji": "ame ga furu you da.",
@@ -924,13 +924,13 @@
             },
             {
               "romaji": "you",
-              "meaning": "appearance",
-              "entryId": "01114_you",
+              "meaning": "you da (it seems or looks as if)",
+              "entryId": "26593_youda",
               "senseNumber": 1
             },
             {
               "romaji": "da",
-              "meaning": "is",
+              "meaning": "plain copula completing you da",
               "entryId": "09496_da",
               "senseNumber": 1
             }
@@ -994,7 +994,7 @@
             },
             {
               "romaji": "okiteimashita",
-              "meaning": "past progressive of okiru (stay awake) (okite + imashita: -te form + iru, polite past continuing action or state) Formation: okiru → okitei- (stem) + -mashita (polite past).",
+              "meaning": "was awake (polite past state with okite + imashita, from okiru) Formation: okite (-te form) + i- (stem of iru) + -mashita (polite past).",
               "entryId": "00521_okiru"
             }
           ]
@@ -1150,7 +1150,7 @@
             },
             {
               "romaji": "sundeimasu",
-              "meaning": "progressive of sumu (live) (sunde + imasu: -te form + iru, polite continuing action or state) Formation: sumu → sundei- (stem) + -masu (polite non-past).",
+              "meaning": "live, reside (polite continuing state with sunde + imasu, from sumu) Formation: sunde (-te form) + i- (stem of iru) + -masu (polite non-past).",
               "entryId": "00673_sumu",
               "senseNumber": 1
             }
@@ -2264,7 +2264,7 @@
             },
             {
               "romaji": "hataraiteimasu",
-              "meaning": "progressive of hataraku (work) (hataraite + imasu: -te form + iru, polite continuing action or state) Formation: hataraku → hataraitei- (stem) + -masu (polite non-past).",
+              "meaning": "work at (current employment, polite form with hataraite + imasu) Formation: hataraite (-te form) + i- (stem of iru) + -masu (polite non-past).",
               "entryId": "00503_hataraku",
               "senseNumber": 1
             }
@@ -2818,7 +2818,7 @@
             },
             {
               "romaji": "futteiru",
-              "meaning": "progressive of furu (fall as rain) (futte + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "is raining (action in progress with futte + iru, from furu)",
               "entryId": "00839_furu",
               "senseNumber": 1
             },
@@ -2988,7 +2988,7 @@
             },
             {
               "romaji": "hirogatteiru",
-              "meaning": "progressive of hirogaru (spread) (hirogatte + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "is spreading (development in progress with hirogatte + iru)",
               "entryId": "01980_hirogaru",
               "senseNumber": 1
             }
@@ -3458,7 +3458,7 @@
             },
             {
               "romaji": "aiteimasu",
-              "meaning": "progressive of aku (open) (aite + imasu: -te form + iru, polite continuing action or state) Formation: aku → aitei- (stem) + -masu (polite non-past).",
+              "meaning": "is open (resulting state with aite + imasu, polite form of aku) Formation: aite (-te form) + i- (stem of iru) + -masu (polite non-past).",
               "entryId": "00689_aku",
               "senseNumber": 1
             },
@@ -4319,7 +4319,7 @@
             },
             {
               "romaji": "to",
-              "meaning": "as",
+              "meaning": "and (connects the two things being compared)",
               "entryId": "00512_to",
               "senseNumber": 5
             },
@@ -4363,7 +4363,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "location of existence marker",
+              "meaning": "marks the destination of studying abroad",
               "entryId": "00314_ni",
               "senseNumber": 2
             },
@@ -4407,7 +4407,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "location of existence marker",
+              "meaning": "marks the event someone takes part in",
               "entryId": "00314_ni",
               "senseNumber": 2
             },
@@ -4435,7 +4435,7 @@
         {
           "romaji": "eki wa kita no hou ni arimasu.",
           "hiragana": "えきはきたのほうにあります。",
-          "english": "The station is in the north direction.",
+          "english": "The station is to the north.",
           "wordMeanings": [
             {
               "romaji": "eki",
@@ -4507,25 +4507,25 @@
             },
             {
               "romaji": "totte",
-              "meaning": "-te form of toru (take)",
+              "meaning": "take (te-form of toru, in a request for permission)",
               "entryId": "00760_toru",
               "senseNumber": 1
             },
             {
               "romaji": "mo",
-              "meaning": "also",
+              "meaning": "part of te mo ii, which asks or gives permission",
               "entryId": "00484_mo",
               "senseNumber": 1
             },
             {
               "romaji": "ii",
-              "meaning": "okay (i-adjective + polite desu)",
+              "meaning": "okay to do (te mo ii expresses permission)",
               "entryId": "00118_ii",
               "senseNumber": 2
             },
             {
               "romaji": "desu",
-              "meaning": "okay (i-adjective + polite desu)",
+              "meaning": "polite ending in a request for permission",
               "entryId": "09485_desu",
               "senseNumber": 1
             },
@@ -4677,7 +4677,7 @@
             },
             {
               "romaji": "he",
-              "meaning": "direction",
+              "meaning": "marks who the support is directed toward",
               "entryId": "02473_he",
               "senseNumber": 1
             },
@@ -4701,7 +4701,7 @@
             },
             {
               "romaji": "yobikakeru",
-              "meaning": "to call out to",
+              "meaning": "to appeal for; to call for",
               "entryId": "06480_yobikakeru",
               "senseNumber": 1
             }
@@ -4759,8 +4759,8 @@
           "wordMeanings": [
             {
               "romaji": "hon",
-              "meaning": "counter for long",
-              "entryId": "00688_hon",
+              "meaning": "book",
+              "entryId": "00111_hon",
               "senseNumber": 1
             },
             {
@@ -4839,7 +4839,7 @@
             },
             {
               "romaji": "shiteimasu",
-              "meaning": "continuing form of riyou suru (use) (shite + imasu: -te form + iru, polite continuing action or state) Base compound: riyou (use) + suru (to do). Formation: suru → shitei- (stem) + -masu (polite non-past).",
+              "meaning": "continuing form of riyou suru (use) (shite + imasu: -te form + iru, polite continuing action or state) Base compound: riyou (use) + suru (to do). Formation: shite (-te form) + i- (stem of iru) + -masu (polite non-past).",
               "entryId": "00392_suru",
               "senseNumber": 1
             }
@@ -4891,7 +4891,7 @@
           "wordMeanings": [
             {
               "romaji": "edo",
-              "meaning": "Edo period",
+              "meaning": "Edo (the name of the historical period)",
               "entryId": "19369_edo",
               "senseNumber": 2
             },
@@ -4981,7 +4981,7 @@
     {
       "japanese": "daro",
       "hiragana": "だろ",
-      "english": "right?, see?, I told you so",
+      "english": "right?; see? (casual form of darou seeking agreement)",
       "examples": [
         {
           "romaji": "hora, itta daro.",
@@ -4990,7 +4990,7 @@
           "wordMeanings": [
             {
               "romaji": "hora",
-              "meaning": "see? I told you so",
+              "meaning": "see?; look (draws attention)",
               "entryId": "06912_hora",
               "senseNumber": 3
             },
@@ -5002,7 +5002,7 @@
             },
             {
               "romaji": "daro",
-              "meaning": "see?",
+              "meaning": "right? (casual darou seeking agreement)",
               "entryId": "17642_daro",
               "senseNumber": 1
             }
@@ -5704,7 +5704,7 @@
             },
             {
               "romaji": "negaishimasu",
-              "meaning": "request (polite form of negau)"
+              "meaning": "please (polite request, here asking for a response)"
             }
           ]
         }
@@ -5790,13 +5790,13 @@
             },
             {
               "romaji": "ni",
-              "meaning": "location of existence marker",
+              "meaning": "marks the task being worked on",
               "entryId": "00314_ni",
               "senseNumber": 2
             },
             {
               "romaji": "torikundeiru",
-              "meaning": "progressive of torikumu (work on) (torikunde + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "are working on (current activity with torikunde + iru, from torikumu)",
               "entryId": "04225_torikumu",
               "senseNumber": 1
             }
@@ -5952,7 +5952,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "location of existence marker",
+              "meaning": "marks the subject of someone's interest",
               "entryId": "00314_ni",
               "senseNumber": 2
             },
@@ -6056,7 +6056,7 @@
         {
           "romaji": "uchi to soto no ondo ga chigaimasu.",
           "hiragana": "うちとそとのおんどがちがいます。",
-          "english": "The temperature inside and outside is different.",
+          "english": "The temperature is different inside and outside.",
           "wordMeanings": [
             {
               "romaji": "uchi",
@@ -6066,7 +6066,7 @@
             },
             {
               "romaji": "to",
-              "meaning": "as",
+              "meaning": "and (connects the two places being compared)",
               "entryId": "00512_to",
               "senseNumber": 5
             },
@@ -6186,7 +6186,7 @@
             },
             {
               "romaji": "futtara",
-              "meaning": "to fall",
+              "meaning": "if it rains (conditional -tara form of furu)",
               "entryId": "00839_furu",
               "senseNumber": 1
             },
@@ -6230,7 +6230,7 @@
             },
             {
               "romaji": "sundeiru",
-              "meaning": "progressive of sumu (live) (sunde + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "live, reside (continuing state with sunde + iru, from sumu)",
               "entryId": "00673_sumu",
               "senseNumber": 1
             }
@@ -6491,7 +6491,7 @@
             },
             {
               "romaji": "kiite",
-              "meaning": "-te form of kiku (listen)",
+              "meaning": "listen to (te-form of kiku, in a request)",
               "entryId": "00483_kiku",
               "senseNumber": 2
             },
@@ -6979,7 +6979,7 @@
             },
             {
               "romaji": "sundeimashita",
-              "meaning": "past progressive of sumu (live) (sunde + imashita: -te form + iru, polite past continuing action or state) Formation: sumu → sundei- (stem) + -mashita (polite past).",
+              "meaning": "lived (polite past state with sunde + imashita, from sumu) Formation: sunde (-te form) + i- (stem of iru) + -mashita (polite past).",
               "entryId": "00673_sumu",
               "senseNumber": 1
             }
@@ -7061,7 +7061,7 @@
           "wordMeanings": [
             {
               "romaji": "shimin",
-              "meaning": "citizen",
+              "meaning": "municipal; for city residents (in shimin puuru, municipal pool)",
               "entryId": "01426_shimin",
               "senseNumber": 1
             },
@@ -7111,7 +7111,7 @@
             },
             {
               "romaji": "de",
-              "meaning": "at",
+              "meaning": "marks the manner of speaking: in a loud voice",
               "entryId": "00502_de",
               "senseNumber": 1
             },
@@ -7390,7 +7390,7 @@
         {
           "romaji": "san ji kara kaigi ga arimasu.",
           "hiragana": "さんじからかいぎがあります。",
-          "english": "There's a meeting from 3 o'clock.",
+          "english": "The meeting starts at three o'clock.",
           "wordMeanings": [
             {
               "romaji": "san",
@@ -7787,13 +7787,13 @@
             },
             {
               "romaji": "benkyou",
-              "meaning": "progressive of benkyousuru (study) (benkyoushite + imasu: -te form + iru, polite continuing action or state) Base compound: benkyou (study) + suru (to do). Formation: benkyousuru → benkyoushitei- (stem) + -masu (polite non-past).",
+              "meaning": "study (noun that forms benkyou suru, to study)",
               "entryId": "00527_benkyousuru",
               "senseNumber": 1
             },
             {
               "romaji": "shiteimasu",
-              "meaning": "progressive of benkyousuru (study) (benkyoushite + imasu: -te form + iru, polite continuing action or state) Base compound: benkyou (study) + suru (to do). Formation: benkyousuru → benkyoushitei- (stem) + -masu (polite non-past).",
+              "meaning": "are studying (polite continuing form of benkyou suru) Formation: shite (-te form) + i- (stem of iru) + -masu (polite non-past). Base compound: benkyou (study) + suru (to do).",
               "entryId": "00527_benkyousuru",
               "senseNumber": 1
             },
@@ -7971,7 +7971,7 @@
           "wordMeanings": [
             {
               "romaji": "kantou",
-              "meaning": "Kanto region",
+              "meaning": "Kanto (name of the region around Tokyo)",
               "entryId": "00186_kantou",
               "senseNumber": 1
             },
@@ -8251,7 +8251,7 @@
             },
             {
               "romaji": "futteiru",
-              "meaning": "progressive of furu (fall as rain) (futte + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "is raining (action in progress with futte + iru, from furu)",
               "entryId": "00839_furu",
               "senseNumber": 1
             },
@@ -8685,13 +8685,13 @@
             },
             {
               "romaji": "shoukai",
-              "meaning": "to introduce (compound verb: shoukai + shimasu, polite of shoukaisuru) Base compound: shoukai (introduction) + suru (to do).",
+              "meaning": "introduce someone (compound verb: shoukai + shimasu, polite non-past of shoukai suru) Base compound: shoukai (introduction) + suru (to do).",
               "entryId": "01432_shoukai",
               "senseNumber": 1
             },
             {
               "romaji": "shimasu",
-              "meaning": "to introduce (compound verb: shoukai + shimasu, polite of shoukaisuru) Base compound: shoukai (introduction) + suru (to do).",
+              "meaning": "introduce someone (compound verb: shoukai + shimasu, polite non-past of shoukai suru) Base compound: shoukai (introduction) + suru (to do).",
               "entryId": "00392_suru",
               "senseNumber": 1
             }
@@ -8963,7 +8963,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "destination",
+              "meaning": "marks the office someone is running for",
               "entryId": "00314_ni",
               "senseNumber": 1
             },
@@ -9051,13 +9051,13 @@
             },
             {
               "romaji": "meetoru",
-              "meaning": "meter",
+              "meaning": "meters (5 meetoru means five meters)",
               "entryId": "02975_meetoru",
               "senseNumber": 1
             },
             {
               "romaji": "meetoru",
-              "meaning": "meter",
+              "meaning": "meters (4 meetoru means four meters)",
               "entryId": "02975_meetoru",
               "senseNumber": 1
             },
@@ -9083,11 +9083,11 @@
           "wordMeanings": [
             {
               "romaji": "ku",
-              "meaning": "nine"
+              "meaning": "nine (pronounced ku in ku ji, nine o’clock)"
             },
             {
               "romaji": "ji",
-              "meaning": "o'clock",
+              "meaning": "marks the hour following a number",
               "entryId": "09869_ji",
               "senseNumber": 1
             },
@@ -9179,7 +9179,7 @@
         {
           "romaji": "kisha ga shuzai ni kita.",
           "hiragana": "きしゃがしゅざいにきた。",
-          "english": "A reporter came to do an interview.",
+          "english": "A reporter came to gather material for a story.",
           "wordMeanings": [
             {
               "romaji": "kisha",
@@ -9195,13 +9195,13 @@
             },
             {
               "romaji": "shuzai",
-              "meaning": "news gathering",
+              "meaning": "reporting, gathering material for a news story",
               "entryId": "05227_shuzai",
               "senseNumber": 1
             },
             {
               "romaji": "ni",
-              "meaning": "purpose marker",
+              "meaning": "marks the purpose of the reporter's visit",
               "entryId": "00314_ni",
               "senseNumber": 5
             },
@@ -9563,7 +9563,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "location of existence marker",
+              "meaning": "marks the person being asked for confirmation",
               "entryId": "00314_ni",
               "senseNumber": 2
             },
@@ -9591,11 +9591,11 @@
         {
           "romaji": "kouryuu wo fukameru.",
           "hiragana": "こうりゅうをふかめる。",
-          "english": "To deepen exchange.",
+          "english": "To build closer ties.",
           "wordMeanings": [
             {
               "romaji": "kouryuu",
-              "meaning": "exchange",
+              "meaning": "exchange; contact between people or groups",
               "entryId": "02732_kouryuu",
               "senseNumber": 1
             },
@@ -9823,7 +9823,7 @@
         {
           "romaji": "boranteia dantai ni sanka shiteiru.",
           "hiragana": "ぼらんてぃあだんたいにさんかしている。",
-          "english": "I'm participating in a volunteer organization.",
+          "english": "I'm active in a volunteer organization.",
           "wordMeanings": [
             {
               "romaji": "boranteia",
@@ -9838,7 +9838,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "location of existence marker",
+              "meaning": "marks the group someone takes part in",
               "entryId": "00314_ni",
               "senseNumber": 2
             },
@@ -9866,17 +9866,17 @@
         {
           "romaji": "ekimae hiroba de ibento ga hirakareteiru.",
           "hiragana": "えきまえひろばでいべんとがひらかれている。",
-          "english": "An event is being held in the station square.",
+          "english": "An event is being held in the plaza outside the station.",
           "wordMeanings": [
             {
               "romaji": "ekimae",
-              "meaning": "station square",
+              "meaning": "in front of the station",
               "entryId": "09593_ekimae",
               "senseNumber": 1
             },
             {
               "romaji": "hiroba",
-              "meaning": "square",
+              "meaning": "plaza; square",
               "entryId": "00104_hiroba",
               "senseNumber": 1
             },
@@ -9900,7 +9900,7 @@
             },
             {
               "romaji": "hirakareteiru",
-              "meaning": "being held (passive progressive of hiraku) (hirakarete + iru: -te form + iru, plain continuing action or state)"
+              "meaning": "is being held (te-form of passive hiraku + iru, continuing event)"
             }
           ]
         }
@@ -9972,12 +9972,12 @@
     {
       "japanese": "taishou",
       "hiragana": "たいしょう",
-      "english": "target, object, subject",
+      "english": "target, subject, eligible person or group",
       "examples": [
         {
           "romaji": "kono waribiki wa gakusei ga taishou desu.",
           "hiragana": "このわりびきはがくせいがたいしょうです。",
-          "english": "This discount is targeted at students.",
+          "english": "This discount is for students.",
           "wordMeanings": [
             {
               "romaji": "kono",
@@ -10011,7 +10011,7 @@
             },
             {
               "romaji": "taishou",
-              "meaning": "target",
+              "meaning": "eligible group (students qualify for the discount)",
               "entryId": "03393_taishou",
               "senseNumber": 1
             },
@@ -10077,7 +10077,7 @@
         {
           "romaji": "nihon no dorama wa omoshiroi.",
           "hiragana": "にほんのどらまはおもしろい。",
-          "english": "Japanese dramas are interesting.",
+          "english": "Japanese TV dramas are interesting.",
           "wordMeanings": [
             {
               "romaji": "nihon",
@@ -10137,13 +10137,13 @@
             },
             {
               "romaji": "koutai",
-              "meaning": "to retreat (compound verb: koutai + shita, past of koutaisuru) Base compound: koutai (retreat) + suru (to do).",
+              "meaning": "changed hands (a change of government)",
               "entryId": "14943_koutai",
               "senseNumber": 1
             },
             {
               "romaji": "shita",
-              "meaning": "to retreat (compound verb: koutai + shita, past of koutaisuru) Base compound: koutai (retreat) + suru (to do).",
+              "meaning": "changed hands (past of koutai suru) Base compound: koutai (changeover) + suru (to do).",
               "entryId": "00392_suru",
               "senseNumber": 1
             }
@@ -10159,7 +10159,7 @@
         {
           "romaji": "kyoudou de kenkyuu wo susumeru.",
           "hiragana": "きょうどうでけんきゅうをすすめる。",
-          "english": "To advance research jointly.",
+          "english": "To work together on the research.",
           "wordMeanings": [
             {
               "romaji": "kyoudou",
@@ -10224,7 +10224,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "location of existence marker",
+              "meaning": "marks the spot where the speaker stood",
               "entryId": "00314_ni",
               "senseNumber": 2
             },
@@ -10313,7 +10313,7 @@
         {
           "romaji": "kare no sugata ga mienaku natta.",
           "hiragana": "かれのすがたがみえなくなった。",
-          "english": "His figure disappeared from sight.",
+          "english": "I lost sight of him.",
           "wordMeanings": [
             {
               "romaji": "kare",
@@ -10341,11 +10341,11 @@
             },
             {
               "romaji": "mienaku",
-              "meaning": "not visible (negative adverbial form of mieru)"
+              "meaning": "out of sight (negative form of mieru before naru)"
             },
             {
               "romaji": "natta",
-              "meaning": "past of naru (become)",
+              "meaning": "became (mienaku natta means 'went out of sight')",
               "entryId": "01970_naru",
               "senseNumber": 1
             }
@@ -10690,7 +10690,7 @@
             },
             {
               "romaji": "hitsuyou",
-              "meaning": "necessary",
+              "meaning": "need (hitsuyou ga aru means 'need to do')",
               "entryId": "00846_hitsuyou",
               "senseNumber": 1
             },
@@ -11075,7 +11075,7 @@
         {
           "romaji": "watashi no senmon wa keizaigaku desu.",
           "hiragana": "わたしのせんもんはけいざいがくです。",
-          "english": "My major/specialty is economics.",
+          "english": "I specialize in economics.",
           "wordMeanings": [
             {
               "romaji": "watashi",
@@ -11141,15 +11141,13 @@
             },
             {
               "romaji": "natte",
-              "meaning": "progressive of naru (ring)",
+              "meaning": "ring (te-form of naru, before the auxiliary iru)",
               "entryId": "01143_naru",
               "senseNumber": 1
             },
             {
               "romaji": "iru",
-              "meaning": "progressive of naru (ring)",
-              "entryId": "01143_naru",
-              "senseNumber": 1
+              "meaning": "auxiliary showing that the ringing is in progress (natte iru)"
             }
           ]
         }
@@ -11377,7 +11375,7 @@
           "wordMeanings": [
             {
               "romaji": "saigo",
-              "meaning": "last",
+              "meaning": "end (saigo made means all the way to the end)",
               "entryId": "01413_saigo",
               "senseNumber": 1
             },
@@ -11647,7 +11645,7 @@
         {
           "romaji": "kono kikai no shiyou houhou wo oshiete kudasai.",
           "hiragana": "このきかいのしようほうほうをおしえてください。",
-          "english": "Please teach me how to use this machine.",
+          "english": "Please show me how to use this machine.",
           "wordMeanings": [
             {
               "romaji": "kono",
@@ -11829,7 +11827,7 @@
             },
             {
               "romaji": "koto",
-              "meaning": "nominalizer",
+              "meaning": "turns the past action into an experience (itta koto ga aru means 'have been')",
               "entryId": "01164_koto",
               "senseNumber": 2
             },
@@ -11841,7 +11839,7 @@
             },
             {
               "romaji": "arimasu",
-              "meaning": "present polite of aru (have) Formation: aru → ari- (stem) + -masu (polite non-past).",
+              "meaning": "have done before (polite form in itta koto ga aru)",
               "entryId": "00006_aru",
               "senseNumber": 2
             },
@@ -12441,7 +12439,7 @@
         {
           "romaji": "sougouteki ni handan suru.",
           "hiragana": "そうごうてきにはんだんする。",
-          "english": "To judge comprehensively.",
+          "english": "To make an overall assessment.",
           "wordMeanings": [
             {
               "romaji": "sougouteki",
@@ -12450,7 +12448,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "destination",
+              "meaning": "makes sougouteki into an adverb: overall; comprehensively",
               "entryId": "00314_ni",
               "senseNumber": 1
             },
@@ -12478,7 +12476,7 @@
         {
           "romaji": "saishuu kai no housou wa raishuu no kin'youbi de, fan kara ooku no hankyou ga yoserarete iru.",
           "hiragana": "さいしゅうかいのほうそうはらいしゅうのきんようびで、ふぁんからおおくのはんきょうがよせられている。",
-          "english": "The final episode will air next Friday, and many fans have been responding.",
+          "english": "The final episode airs next Friday, and it has already drawn a big response from fans.",
           "wordMeanings": [
             {
               "romaji": "saishuu",
@@ -12488,7 +12486,7 @@
             },
             {
               "romaji": "kai",
-              "meaning": "times",
+              "meaning": "episode; installment",
               "entryId": "00957_kai",
               "senseNumber": 1
             },
@@ -12547,7 +12545,7 @@
             },
             {
               "romaji": "ooku",
-              "meaning": "adverbial of ooi (many)",
+              "meaning": "many; a large number of",
               "entryId": "01127_ooi",
               "senseNumber": 1
             },
@@ -12569,11 +12567,11 @@
             },
             {
               "romaji": "yoserarete",
-              "meaning": "being expressed (passive -te form of yoseru) — continuing action or state (yoserarete + iru: -te form + iru)"
+              "meaning": "are coming in (in hankyou ga yoserarete iru: responses are coming in)"
             },
             {
               "romaji": "iru",
-              "meaning": "being expressed (passive -te form of yoseru) — continuing action or state (yoserarete + iru: -te form + iru)",
+              "meaning": "marks responses continuing to come in (yoserarete iru)",
               "entryId": "00495_iru"
             }
           ]
@@ -12604,7 +12602,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "into (resulting state)",
+              "meaning": "marks the result in keiken ni naru (turn out to be an experience)",
               "entryId": "00314_ni"
             },
             {
@@ -12640,13 +12638,13 @@
             },
             {
               "romaji": "jitsugen",
-              "meaning": "realization",
+              "meaning": "making something a reality",
               "entryId": "03276_jitsugen",
               "senseNumber": 1
             },
             {
               "romaji": "sasetai",
-              "meaning": "to do",
+              "meaning": "want to make it happen (desiderative of the causative saseru)",
               "entryId": "00392_suru",
               "senseNumber": 1
             }
@@ -12740,7 +12738,7 @@
         {
           "romaji": "monogatari no tenkai ga omoshiroi.",
           "hiragana": "ものがたりのてんかいがおもしろい。",
-          "english": "The development of the story is interesting.",
+          "english": "The story unfolds in an interesting way.",
           "wordMeanings": [
             {
               "romaji": "monogatari",
@@ -12872,7 +12870,7 @@
         {
           "romaji": "saidai100 nin made haireru.",
           "hiragana": "さいだい100にんまではいれる。",
-          "english": "Up to a maximum of 100 people can enter.",
+          "english": "Up to 100 people can come in.",
           "wordMeanings": [
             {
               "romaji": "saidai",
@@ -12997,7 +12995,7 @@
         {
           "romaji": "guruupu ni wakarete hanashiaimashita.",
           "hiragana": "ぐるーぷにわかれてはなしあいました。",
-          "english": "We split into groups and discussed.",
+          "english": "We split into groups to discuss it.",
           "wordMeanings": [
             {
               "romaji": "guruupu",
@@ -13007,7 +13005,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "destination",
+              "meaning": "marks the groups they split into",
               "entryId": "00314_ni",
               "senseNumber": 1
             },
@@ -13035,7 +13033,7 @@
         {
           "romaji": "natsuyasumi ni umi he ikimashita.",
           "hiragana": "なつやすみにうみへいきました。",
-          "english": "I went to the sea during summer vacation.",
+          "english": "I went to the beach over summer vacation.",
           "wordMeanings": [
             {
               "romaji": "natsuyasumi",
@@ -13325,11 +13323,11 @@
         {
           "romaji": "shinsaku ga koukai sareta.",
           "hiragana": "しんさくがこうかいされた。",
-          "english": "The new film was released.",
+          "english": "The new work was released to the public.",
           "wordMeanings": [
             {
               "romaji": "shinsaku",
-              "meaning": "new work",
+              "meaning": "new work or production",
               "entryId": "09523_shinsaku",
               "senseNumber": 1
             },
@@ -13341,13 +13339,13 @@
             },
             {
               "romaji": "koukai",
-              "meaning": "was released (past passive of koukai suru: koukai + sareta) Base compound: koukai (release to the public) + suru (to do).",
+              "meaning": "was released to the public (past passive of koukai suru: koukai + sareta) Base compound: koukai (release to the public) + suru (to do).",
               "entryId": "11665_koukai",
               "senseNumber": 1
             },
             {
               "romaji": "sareta",
-              "meaning": "was released (past passive of koukai suru: koukai + sareta) Base compound: koukai (release to the public) + suru (to do).",
+              "meaning": "was released to the public (past passive of koukai suru: koukai + sareta) Base compound: koukai (release to the public) + suru (to do).",
               "entryId": "00392_suru",
               "senseNumber": 1
             }
@@ -13367,7 +13365,7 @@
           "wordMeanings": [
             {
               "romaji": "ki",
-              "meaning": "spirit",
+              "meaning": "attention (in ki wo tsukeru, be careful)",
               "entryId": "02199_ki",
               "senseNumber": 1
             },
@@ -13379,7 +13377,7 @@
             },
             {
               "romaji": "tsukete",
-              "meaning": "pay attention (-te form of tsukeru, in ki wo tsukeru)"
+              "meaning": "pay attention (te-form of tsukeru, in the request ki wo tsukete)"
             }
           ]
         }
@@ -13543,7 +13541,7 @@
         {
           "romaji": "kuruma no seibi wo tanonda.",
           "hiragana": "くるまのせいびをたのんだ。",
-          "english": "I requested car maintenance.",
+          "english": "I asked to have my car serviced.",
           "wordMeanings": [
             {
               "romaji": "kuruma",
@@ -14089,7 +14087,7 @@
         {
           "romaji": "niwa ni kireina hana ga saiteimasu.",
           "hiragana": "にわにきれいなはながさいています。",
-          "english": "Beautiful flowers are blooming in the garden.",
+          "english": "Beautiful flowers are in bloom in the garden.",
           "wordMeanings": [
             {
               "romaji": "niwa",
@@ -14123,7 +14121,7 @@
             },
             {
               "romaji": "saiteimasu",
-              "meaning": "progressive of saku (bloom) (saite + imasu: -te form + iru, polite continuing action or state) Formation: saku → saitei- (stem) + -masu (polite non-past).",
+              "meaning": "are in bloom (polite resulting state with saite + imasu, from saku) Formation: saite (-te form) + i- (stem of iru) + -masu (polite non-past).",
               "entryId": "08150_saku",
               "senseNumber": 1
             }
@@ -14231,7 +14229,7 @@
             },
             {
               "romaji": "sundeiru",
-              "meaning": "progressive of sumu (live) (sunde + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "live, reside (continuing state with sunde + iru, from sumu)",
               "entryId": "00673_sumu",
               "senseNumber": 1
             }
@@ -14381,7 +14379,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "destination",
+              "meaning": "marks the purpose of going: to watch the match",
               "entryId": "00314_ni",
               "senseNumber": 1
             },
@@ -14477,7 +14475,7 @@
           "wordMeanings": [
             {
               "romaji": "danshi",
-              "meaning": "boy",
+              "meaning": "male; men's (in danshi toire, men's restroom)",
               "entryId": "03425_danshi",
               "senseNumber": 1
             },
@@ -14682,7 +14680,7 @@
             },
             {
               "romaji": "ji",
-              "meaning": "o'clock",
+              "meaning": "marks the hour following a number",
               "entryId": "09869_ji",
               "senseNumber": 1
             },
@@ -14896,7 +14894,7 @@
             },
             {
               "romaji": "hataraiteiru",
-              "meaning": "progressive of hataraku (work) (hataraite + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "work at (current employment with hataraite + iru, from hataraku)",
               "entryId": "00503_hataraku",
               "senseNumber": 1
             }
@@ -15042,7 +15040,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "location of existence marker",
+              "meaning": "per; out of (in gonin ni hitori, one in five)",
               "entryId": "00314_ni",
               "senseNumber": 2
             },
@@ -15066,7 +15064,7 @@
             },
             {
               "romaji": "de",
-              "meaning": "at",
+              "meaning": "marks the rate: at a rate of one in five",
               "entryId": "00502_de",
               "senseNumber": 1
             },
@@ -15355,13 +15353,13 @@
             },
             {
               "romaji": "hyouka",
-              "meaning": "evaluation (compound verb: hyouka + suru, dictionary form of hyoukasuru) Base compound: hyouka (evaluation) + suru (to do).",
+              "meaning": "evaluate (compound verb: hyouka + suru, dictionary form of hyouka suru) Base compound: hyouka (evaluation) + suru (to do).",
               "entryId": "03583_hyouka",
               "senseNumber": 1
             },
             {
               "romaji": "suru",
-              "meaning": "evaluation (compound verb: hyouka + suru, dictionary form of hyoukasuru) Base compound: hyouka (evaluation) + suru (to do).",
+              "meaning": "evaluate (compound verb: hyouka + suru, dictionary form of hyouka suru) Base compound: hyouka (evaluation) + suru (to do).",
               "entryId": "00392_suru",
               "senseNumber": 1
             }
@@ -15449,7 +15447,7 @@
             },
             {
               "romaji": "kenkyuushiteiru",
-              "meaning": "progressive of kenkyuu (research) (kenkyuushite + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "am researching (ongoing activity of kenkyuu suru, with kenkyuushite + iru) Base compound: kenkyuu (research) + suru (to do).",
               "entryId": "01396_kenkyuu",
               "senseNumber": 1
             }
@@ -15497,7 +15495,7 @@
         {
           "romaji": "kourei no kata ni wa kochira no seki wo douzo.",
           "hiragana": "こうれいのかたにはこちらのせきをどうぞ。",
-          "english": "Please offer this seat to elderly people.",
+          "english": "This seat is for older people.",
           "wordMeanings": [
             {
               "romaji": "kourei",
@@ -15517,7 +15515,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "destination",
+              "meaning": "marks the people the seat is for",
               "entryId": "00314_ni",
               "senseNumber": 1
             },
@@ -15551,7 +15549,7 @@
             },
             {
               "romaji": "douzo",
-              "meaning": "please",
+              "meaning": "please go ahead (politely offers the seat)",
               "entryId": "02920_douzo",
               "senseNumber": 1
             }
@@ -15672,7 +15670,7 @@
             },
             {
               "romaji": "susundeiru",
-              "meaning": "progressive of susumu (progress) (susunde + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "is making progress (process that continues, susunde + iru)",
               "entryId": "01225_susumu",
               "senseNumber": 2
             }
@@ -15715,12 +15713,12 @@
     {
       "japanese": "ikou",
       "hiragana": "いこう",
-      "english": "from...onward; after; since",
+      "english": "from a stated time onward (including that time)",
       "examples": [
         {
           "romaji": "10 ji ikou wa shizukani shite kudasai.",
           "hiragana": "10じいこうはしずかにしてください。",
-          "english": "Please be quiet after 10 o'clock.",
+          "english": "Please be quiet from ten o'clock onward.",
           "wordMeanings": [
             {
               "romaji": "ji",
@@ -15730,7 +15728,7 @@
             },
             {
               "romaji": "ikou",
-              "meaning": "after",
+              "meaning": "from that time onward (including ten o'clock)",
               "entryId": "03999_ikou",
               "senseNumber": 1
             },
@@ -16034,7 +16032,7 @@
         {
           "romaji": "atarashii kikaku wo tateru.",
           "hiragana": "あたらしいきかくをたてる。",
-          "english": "To create a new plan/project.",
+          "english": "To put together a new proposal.",
           "wordMeanings": [
             {
               "romaji": "atarashii",
@@ -16441,7 +16439,7 @@
             },
             {
               "romaji": "anteishiteiru",
-              "meaning": "progressive of antei (stability) (anteishite + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "is stable (continuing state of antei suru, with anteishite + iru) Base compound: antei (stability) + suru (to do).",
               "entryId": "01703_antei",
               "senseNumber": 1
             }
@@ -16457,7 +16455,7 @@
         {
           "romaji": "juutaku roon wo kunde ie wo katta.",
           "hiragana": "じゅうたくろーんをくんでいえをかった。",
-          "english": "I took out a housing loan and bought a house.",
+          "english": "I took out a mortgage to buy a house.",
           "wordMeanings": [
             {
               "romaji": "juutaku",
@@ -16780,7 +16778,7 @@
     {
       "japanese": "toujou",
       "hiragana": "とうじょう",
-      "english": "appearance on stage; entrance; debut",
+      "english": "appearance; entrance (on screen, on stage, or in a story)",
       "examples": [
         {
           "romaji": "shujinkou ga toujou suru.",
@@ -16801,13 +16799,13 @@
             },
             {
               "romaji": "toujou",
-              "meaning": "appearance on stage (compound verb: toujou + suru, dictionary form of toujousuru) Base compound: toujou (appearance) + suru (to do).",
+              "meaning": "appearance (of a character in a story)",
               "entryId": "13625_toujou",
               "senseNumber": 1
             },
             {
               "romaji": "suru",
-              "meaning": "appearance on stage (compound verb: toujou + suru, dictionary form of toujousuru) Base compound: toujou (appearance) + suru (to do).",
+              "meaning": "appears (toujou suru)",
               "entryId": "00392_suru",
               "senseNumber": 1
             }
@@ -16861,7 +16859,7 @@
         {
           "romaji": "chiimu no menbaa wo shoukai suru.",
           "hiragana": "ちーむのめんばーをしょうかいする。",
-          "english": "I introduce the team members.",
+          "english": "I'll introduce the team members.",
           "wordMeanings": [
             {
               "romaji": "chiimu",
@@ -17503,7 +17501,7 @@
             },
             {
               "romaji": "hataraiteiru",
-              "meaning": "progressive of hataraku (work) (hataraite + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "work at (current employment with hataraite + iru, from hataraku)",
               "entryId": "00503_hataraku",
               "senseNumber": 1
             }
@@ -17519,7 +17517,7 @@
         {
           "romaji": "koutsuu jiko ni kiwotsukete kudasai.",
           "hiragana": "こうつうじこにきをつけてください。",
-          "english": "Please be careful of traffic accidents.",
+          "english": "Please watch out for traffic accidents.",
           "wordMeanings": [
             {
               "romaji": "koutsuu",
@@ -17535,7 +17533,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "target of caution",
+              "meaning": "marks what to watch out for (traffic accidents)",
               "entryId": "00314_ni"
             },
             {
@@ -17940,7 +17938,7 @@
         {
           "romaji": "konkai no teema wa kankyoumondai desu.",
           "hiragana": "こんかいのてーまはかんきょうもんだいです。",
-          "english": "Today's theme is environmental issues.",
+          "english": "Environmental issues are the topic this time.",
           "wordMeanings": [
             {
               "romaji": "konkai",
@@ -18052,7 +18050,7 @@
         {
           "romaji": "shitetsu kakusha ga IC kaado wo dounyuu shita.",
           "hiragana": "してつかくしゃがICかーどをどうにゅうした。",
-          "english": "Each private railway company introduced IC cards.",
+          "english": "Each private railway company introduced contactless smart cards.",
           "wordMeanings": [
             {
               "romaji": "shitetsu",
@@ -18484,7 +18482,7 @@
         {
           "romaji": "keikaku ni shougai ga shoujita.",
           "hiragana": "けいかくにしょうがいがしょうじた。",
-          "english": "An obstacle arose in the plan.",
+          "english": "An obstacle came up in the plan.",
           "wordMeanings": [
             {
               "romaji": "keikaku",
@@ -18494,7 +18492,7 @@
             },
             {
               "romaji": "ni",
-              "meaning": "location of existence marker",
+              "meaning": "marks where the difficulty arises, in the plan",
               "entryId": "00314_ni",
               "senseNumber": 2
             },
@@ -18624,7 +18622,7 @@
             },
             {
               "romaji": "shiteimasu",
-              "meaning": "progressive of suru (do) (shite + imasu: -te form + iru, polite continuing action or state) Formation: suru → shitei- (stem) + -masu (polite non-past).",
+              "meaning": "exercise habitually (with undou wo, polite continuing form of suru) Formation: shite (-te form) + i- (stem of iru) + -masu (polite non-past).",
               "entryId": "00392_suru",
               "senseNumber": 1
             }
@@ -18660,7 +18658,7 @@
             },
             {
               "romaji": "tsutometeimasu",
-              "meaning": "progressive of tsutomeru (work for) (tsutomete + imasu: -te form + iru, polite continuing action or state) Formation: tsutomeru → tsutometei- (stem) + -masu (polite non-past).",
+              "meaning": "work for (polite continuing employment with tsutomete + imasu) Formation: tsutomete (-te form) + i- (stem of iru) + -masu (polite non-past).",
               "entryId": "00902_tsutomeru",
               "senseNumber": 1
             }
@@ -18726,7 +18724,7 @@
         {
           "romaji": "senmon bun'ya wa nan desuka.",
           "hiragana": "せんもんぶんやはなんですか。",
-          "english": "What is your field of specialization?",
+          "english": "What do you specialize in?",
           "wordMeanings": [
             {
               "romaji": "senmon",
@@ -19066,7 +19064,7 @@
             },
             {
               "romaji": "atteinai",
-              "meaning": "negative progressive of au (meet) (atte + inai: -te form + iru, negative continuing action or state)",
+              "meaning": "have not met or seen them since then (negative of au, with atte + inai)",
               "entryId": "00482_au",
               "senseNumber": 1
             }
@@ -19145,7 +19143,7 @@
         {
           "romaji": "toppu wo hashitteiru.",
           "hiragana": "とっぷをはしっている。",
-          "english": "I'm running in first place.",
+          "english": "I'm in the lead.",
           "wordMeanings": [
             {
               "romaji": "toppu",
@@ -19161,7 +19159,7 @@
             },
             {
               "romaji": "hashitteiru",
-              "meaning": "progressive of hashiru (run) (hashitte + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "am leading (with toppu wo, figurative use of hashiru in hashitte + iru)",
               "entryId": "00519_hashiru",
               "senseNumber": 1
             }
@@ -19539,7 +19537,7 @@
     {
       "japanese": "eigyou",
       "hiragana": "えいぎょう",
-      "english": "business, trade",
+      "english": "doing business; operating a business",
       "examples": [
         {
           "romaji": "kare wa chiisana mise wo eigyou shiteiru.",
@@ -19733,7 +19731,7 @@
     {
       "japanese": "ika",
       "hiragana": "いか",
-      "english": "below, under, less than or equal to",
+      "english": "at or below; less than or equal to (inclusive)",
       "examples": [
         {
           "romaji": "juuhassai ika wa nyuujou dekimasen.",
@@ -19833,7 +19831,7 @@
             },
             {
               "romaji": "hoomu",
-              "meaning": "platform",
+              "meaning": "platform (at a station)",
               "entryId": "00113_hoomu",
               "senseNumber": 1
             },
@@ -19845,13 +19843,13 @@
             },
             {
               "romaji": "hassha",
-              "meaning": "to fire (compound verb: hassha + shimasu, polite of hasshasuru) Base compound: hassha (launch) + suru (to do).",
+              "meaning": "departure (of a train or other vehicle)",
               "entryId": "03694_hassha",
               "senseNumber": 1
             },
             {
               "romaji": "shimasu",
-              "meaning": "to fire (compound verb: hassha + shimasu, polite of hasshasuru) Base compound: hassha (launch) + suru (to do).",
+              "meaning": "polite form of suru, used here to say the train will depart",
               "entryId": "00392_suru",
               "senseNumber": 1
             }
@@ -20047,7 +20045,7 @@
             },
             {
               "romaji": "ya",
-              "meaning": "such things as ..."
+              "meaning": "and, among others (lists examples)"
             },
             {
               "romaji": "chuugokugo",
@@ -20057,7 +20055,7 @@
             },
             {
               "romaji": "toitta",
-              "meaning": "such as",
+              "meaning": "such as (introduces English and Chinese as examples of languages)",
               "entryId": "19872_toitta",
               "senseNumber": 1
             },
@@ -20173,13 +20171,13 @@
             },
             {
               "romaji": "chikazuite",
-              "meaning": "-te form of chikazuku (approach)",
+              "meaning": "getting closer (in chikazuite kita, has drawn near)",
               "entryId": "01958_chikazuku",
               "senseNumber": 1
             },
             {
               "romaji": "kita",
-              "meaning": "past of kuru (come)",
+              "meaning": "part of chikazuite kita, indicates that the season has drawn near",
               "entryId": "00254_kuru",
               "senseNumber": 2
             }
@@ -20314,7 +20312,7 @@
         {
           "romaji": "dokusho ga tanoshimi desu.",
           "hiragana": "どくしょがたのしみです。",
-          "english": "Reading is my pleasure.",
+          "english": "I enjoy reading.",
           "wordMeanings": [
             {
               "romaji": "dokusho",
@@ -20368,7 +20366,7 @@
             },
             {
               "romaji": "kiiteimasu",
-              "meaning": "progressive of kiku (listen) (kiite + imasu: -te form + iru, polite continuing action or state) Formation: kiku → kiitei- (stem) + -masu (polite non-past).",
+              "meaning": "am listening (polite current action with kiite + imasu, from kiku) Formation: kiite (-te form) + i- (stem of iru) + -masu (polite non-past).",
               "entryId": "00483_kiku",
               "senseNumber": 2
             }
@@ -20394,7 +20392,7 @@
             },
             {
               "romaji": "to",
-              "meaning": "as",
+              "meaning": "and (connects theory and practice, the things compared)",
               "entryId": "00512_to",
               "senseNumber": 5
             },
@@ -20472,7 +20470,7 @@
         {
           "romaji": "kono ryouri wa totemo oishii desu.",
           "hiragana": "このりょうりはとてもおいしいです。",
-          "english": "This dish is very delicious.",
+          "english": "This dish is really delicious.",
           "wordMeanings": [
             {
               "romaji": "kono",
@@ -20600,7 +20598,7 @@
             },
             {
               "romaji": "shiteiru",
-              "meaning": "progressive of suru (do) (shite + iru: -te form + iru, plain continuing action or state)",
+              "meaning": "am preparing (with junbi wo, an action in progress expressed by shite + iru)",
               "entryId": "00392_suru",
               "senseNumber": 1
             }
@@ -21027,7 +21025,7 @@
     {
       "japanese": "sue",
       "hiragana": "すえ",
-      "english": "end, tip",
+      "english": "end; last (suekko means the youngest child)",
       "examples": [
         {
           "romaji": "suekko wa kazoku minna ni kawaigararete iru.",

@@ -897,7 +897,7 @@
     {
       "japanese": "you",
       "hiragana": "よう",
-      "english": "apariencia, manera, modo",
+      "english": "apariencia, manera, modo; parece que (en you da)",
       "examples": [
         {
           "romaji": "ame ga furu you da.",
@@ -924,13 +924,13 @@
             },
             {
               "romaji": "you",
-              "meaning": "apariencia",
-              "entryId": "01114_you",
+              "meaning": "you da (parece que, da la impresión de que)",
+              "entryId": "26593_youda",
               "senseNumber": 1
             },
             {
               "romaji": "da",
-              "meaning": "es",
+              "meaning": "cópula llana que completa you da",
               "entryId": "09496_da",
               "senseNumber": 1
             }
@@ -994,7 +994,7 @@
             },
             {
               "romaji": "okiteimashita",
-              "meaning": "pasado progresivo de okiru (estar despierto); okite + imashita, forma en -te + iru en pasado formal Formación: okiru → okitei- (raíz) + -mashita (pasado formal).",
+              "meaning": "estuve despierto (estado en pasado de cortesía de okiru, forma en -te + iru) Formación: okite (forma en -te) + i- (raíz de iru) + -mashita (pasado formal).",
               "entryId": "00521_okiru"
             }
           ]
@@ -1150,7 +1150,7 @@
             },
             {
               "romaji": "sundeimasu",
-              "meaning": "forma progresiva formal de sumu (vivir); sunde + imasu, forma en -te + iru Formación: sumu → sundei- (raíz) + -masu (presente/futuro formal).",
+              "meaning": "vivo, resido (estado continuado de sumu, forma en -te + iru en registro cortés) Formación: sunde (forma en -te) + i- (raíz de iru) + -masu (presente/futuro formal).",
               "entryId": "00673_sumu",
               "senseNumber": 1
             }
@@ -2264,7 +2264,7 @@
             },
             {
               "romaji": "hataraiteimasu",
-              "meaning": "forma progresiva formal de hataraku (trabajar); hataraite + imasu, forma en -te + iru Formación: hataraku → hataraitei- (raíz) + -masu (presente/futuro formal).",
+              "meaning": "trabajo (empleo actual, forma en -te + iru de hataraku en registro cortés) Formación: hataraite (forma en -te) + i- (raíz de iru) + -masu (presente/futuro formal).",
               "entryId": "00503_hataraku",
               "senseNumber": 1
             }
@@ -2818,7 +2818,7 @@
             },
             {
               "romaji": "futteiru",
-              "meaning": "forma progresiva informal de furu (llover); futte + iru, forma en -te + iru",
+              "meaning": "está lloviendo (acción en curso con futte + iru, de furu)",
               "entryId": "00839_furu",
               "senseNumber": 1
             },
@@ -2988,7 +2988,7 @@
             },
             {
               "romaji": "hirogatteiru",
-              "meaning": "forma progresiva informal de hirogaru (extenderse); hirogatte + iru, forma en -te + iru",
+              "meaning": "se está extendiendo (proceso en curso con hirogatte + iru, de hirogaru)",
               "entryId": "01980_hirogaru",
               "senseNumber": 1
             }
@@ -3458,7 +3458,7 @@
             },
             {
               "romaji": "aiteimasu",
-              "meaning": "forma progresiva formal de aku (abrirse); aite + imasu, forma en -te + iru Formación: aku → aitei- (raíz) + -masu (presente/futuro formal).",
+              "meaning": "está abierta (estado resultante de aku, forma en -te + iru en registro cortés) Formación: aite (forma en -te) + i- (raíz de iru) + -masu (presente/futuro formal).",
               "entryId": "00689_aku",
               "senseNumber": 1
             },

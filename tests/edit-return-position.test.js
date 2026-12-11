@@ -33,6 +33,7 @@ function harness({transition=true,listTop=430,pageTop=870,lastTop=999}={}) {
     requestAnimationFrame:fn=>frames.push(fn),practiceMenuFade:null,practiceExitDialog:{open:false},rememberBrowserScreen:()=>{},restoringBrowserScreen:false,
     cancelPracticeTimers:()=>{},hideWordTranslationPopup:()=>{},
     updateDeckCount:()=>{},renderAddDeckMatches:()=>{},wordPopupBlocksCardAdvance:false,deckSync:null,
+    refreshAddEntrySuggestions:()=>{},
     waitForExampleSuggestions:async()=>{},exampleFormSignature:()=> 'unchanged',
     prepareExampleAnnotations:async(_groups,_japanese,examples)=>examples,
     updateCardAt:(existing,index,changes)=>existing.map((card,i)=>i===index?{...card,...changes}:card),

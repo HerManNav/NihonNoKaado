@@ -21,6 +21,7 @@ const learnerSources = JSON.parse(await readFile(path.join(ROOT, "scripts/defaul
 const SPACING_OVERRIDES_FILE = path.join(ROOT, "scripts/default-example-spacing-overrides.json");
 const EXAMPLE_REPLACEMENTS_FILE = path.join(ROOT, "scripts/default-example-replacements.json");
 const MEANING_OVERRIDES_FILE = path.join(ROOT, "scripts/default-example-meaning-overrides.json");
+const editorial = JSON.parse(await readFile(path.join(ROOT, "scripts/default-english-editorial.json"), "utf8"));
 const JMDICT_FILE = path.join(DICTIONARY_DIRECTORY, "romaji-english-jmdict-2026-11-02.json.gz");
 const DECK_SIZES = [50, 100, 500, 1000, 2000];
 const argumentsSet = new Set(process.argv.slice(2));
@@ -144,22 +145,34 @@ for (const id of cardSourceIds) {
 }
 
 const decks = new Map();
+const editorialByRank = new Map(editorial.map(edit => [edit.rank, edit]));
+if (editorialByRank.size !== editorial.length || editorial.some(edit => !Number.isInteger(edit.rank)
+  || edit.rank < 1 || edit.rank > DECK_SIZES.at(-1))) throw new Error("Invalid English editorial card rank");
 for (const size of DECK_SIZES) {
   decks.set(size, JSON.parse(await readFile(path.join(DICTIONARY_DIRECTORY, `english/most-common-${size}.json`), "utf8")));
-  for (const card of decks.get(size).cards) card.examples.forEach((example, index) => {
-    // Restore source spelling before matching canonical spacing and review keys.
-    // The final annotation pass publishes the pronounced spelling wa again.
-    let tokenIndex = 0;
-    example.romaji = example.romaji.replace(/[A-Za-z]+(?:['’][A-Za-z]+)*/g, (token) => {
-      const word = example.wordMeanings?.[tokenIndex++];
-      return token === "wa" && word?.entryId === "00079_ha" ? "ha" : token;
-    });
-    const source = learnerSources[card.japanese]?.[index];
-    if (source && source.romaji.replace(/\s/g,'') === example.romaji.replace(/\s/g,'')) {
-      example.romaji = source.romaji;
-      example.english = source.english;
+  for (const [cardIndex, card] of decks.get(size).cards.entries()) {
+    const edit = editorialByRank.get(cardIndex + 1);
+    if (edit) {
+      if (edit.japanese !== card.japanese || edit.exampleHiragana !== card.examples[0].hiragana)
+        throw new Error(`Stale English editorial correction at card ${cardIndex + 1}: ${card.japanese}`);
+      // The pinned sense selector always sees the original source gloss.
+      if (edit.gloss) card.english = edit.gloss[0];
     }
-  });
+    card.examples.forEach((example, index) => {
+      // Restore source spelling before matching canonical spacing and review keys.
+      // The final annotation pass publishes the pronounced spelling wa again.
+      let tokenIndex = 0;
+      example.romaji = example.romaji.replace(/[A-Za-z]+(?:['’][A-Za-z]+)*/g, (token) => {
+        const word = example.wordMeanings?.[tokenIndex++];
+        return token === "wa" && word?.entryId === "00079_ha" ? "ha" : token;
+      });
+      const source = learnerSources[card.japanese]?.[index];
+      if (source && source.romaji.replace(/\s/g,'') === example.romaji.replace(/\s/g,'')) {
+        example.romaji = source.romaji;
+        example.english = source.english;
+      }
+    });
+  }
 }
 // Restore canonical source spacing before applying the annotations and their
 // reviewed token positions. The final pass below presents these expressions as
@@ -229,6 +242,13 @@ for (const row of exampleReplacements) {
     !== sourceKey(row.newExample.hiragana, row.newExample.english)
     || sourceExample.sense_numbers?.length !== 1) {
     throw new Error(`Example replacement does not match one pinned source sense: ${row.sourceExampleId}`);
+  }
+  if (row.oldSourceExampleId) {
+    const oldSource = sourceEntry.examples.find(item => item.id === row.oldSourceExampleId);
+    if (!oldSource || sourceKey(cleanJapanese(oldSource.japanese), oldSource.english)
+      !== sourceKey(row.oldExample.hiragana, row.oldExample.english)) {
+      throw new Error(`Replaced example does not match its pinned source: ${row.oldSourceExampleId}`);
+    }
   }
   const oldKey = exampleKey(row.oldExample);
   const newKey = exampleKey(row.newExample);
@@ -569,6 +589,24 @@ for (const size of DECK_SIZES) {
       explainSuruComponents(example, suruComponents);
       applyLearnerGrammarTips(example, "en", suruComponents);
       normalizeTopicParticleRomaji(example);
+      const edit = editorialByRank.get(cardIndex + 1);
+      if (edit) {
+        if (edit.gloss) card.english = edit.gloss[1];
+        if (edit.translation) example.english = edit.translation[1];
+        for (const [position, [token, meaning, provenance]] of Object.entries(edit.annotations || {})) {
+          const word = example.wordMeanings[position];
+          if (word?.romaji !== token || !meaning?.trim() || (provenance
+            && (word.entryId !== provenance.from.entryId || word.senseNumber !== provenance.from.senseNumber
+              || (provenance.to !== null && !indexById.has(provenance.to.entryId)))))
+            throw new Error(`Stale English token correction at card ${cardIndex + 1}, position ${position}: ${token}`);
+          example.wordMeanings[position] = {...word, meaning, ...provenance?.to};
+          if (provenance?.to === null) {
+            delete example.wordMeanings[position].entryId;
+            delete example.wordMeanings[position].senseNumber;
+          }
+        }
+        explainSuruComponents(example, suruComponents);
+      }
       assignedExamples += 1;
       assignedTokens += words.length;
     }

@@ -84,3 +84,11 @@ test('manual joined and spaced examples are preserved, analyzed and exported',as
     for (const word of target) assert.match(word.meaning,/continuing form of matsu.*matte \+ ite/);
   }
 });
+
+test('a hyphenated obligation gets a suggestion and keeps its annotation after saving', async () => {
+  const d = draft('-nakereba narimasen', 'must');
+  await d.controller.focus();
+  const card = await saveAndReload(d);
+  assert.match(card.examples[0].romaji, /nakereba *narimasen/);
+  assert.ok(card.examples[0].wordMeanings.some(word => word.meaning.includes('-nakereba narimasen')));
+});

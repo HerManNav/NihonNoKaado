@@ -3,11 +3,16 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { generateInflections } from "./japanese-inflections.mjs";
+import exampleSearch from "../example-search.js";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const projectDirectory = path.resolve(scriptDirectory, "..");
 const sourceFile = process.argv[2] || path.join(projectDirectory, "decks", "source-data", "jmdict-eng-3.6.2+20261102210542.json.tgz");
 const outputFile = process.argv[3] || path.join(projectDirectory, "decks", "romaji-english-jmdict-2026-11-02.json.gz");
+const glossLanguage = process.argv[4] || "eng";
+if (!["eng", "spa"].includes(glossLanguage)) throw new Error("Expected JMdict language eng or spa.");
+const supplementFile = process.argv[5];
+if (supplementFile && glossLanguage !== "spa") throw new Error("Lookup additions are for Spanish only.");
 const frequencyFile = path.join(projectDirectory, "decks", "source-data", "ja_full-OpenSubtitles2018.txt");
 const learnerIndexFile = path.join(projectDirectory, "decks", "source-data", "tkg-entries-index-32c267cb.json");
 
@@ -88,14 +93,13 @@ function frequencyRank(tags) {
   return [categoryRank, nf.length ? Math.min(...nf) : 99];
 }
 
-function wordRank(word, reading) {
+function wordRank(word, reading, pos) {
   const readingTags = reading.tags || [];
   const commonReading = reading.common ? 1000 : 0;
   const commonKanji = (word.kanji || []).some((kanji) => kanji.common
     && (reading.appliesToKanji || []).some((form) => form === "*" || form === kanji.text)) ? 200 : 0;
   const allTags = [...readingTags, ...(word.kanji || []).flatMap((kanji) => kanji.tags || [])];
   const [categoryRank, nfRank] = frequencyRank(allTags);
-  const pos = new Set((word.sense || []).flatMap((sense) => sense.partOfSpeech || []));
   const grammar = pos.has("vs-i") || pos.has("vs-s") ? 60000 : pos.has("prt") ? 50000 : pos.has("pn") ? 30000 : pos.has("vk") ? 20000
     : pos.has("cop") || pos.has("aux-v") ? 10000 : 0;
   const spellings = (word.kanji || []).map((form) => form.text)
@@ -129,6 +133,47 @@ const frequencyCounts = new Map((await readFile(frequencyFile, "utf8")).trim().s
   return [line.slice(0, split), Number(line.slice(split + 1)) || 0];
 }));
 const source = await readJmdict(sourceFile);
+const supplement = supplementFile ? JSON.parse(gunzipSync(await readFile(supplementFile))) : null;
+if (supplement && (supplement.format !== 1 || !Array.isArray(supplement.words) || !supplement.sources)) {
+  throw new Error("Invalid Spanish lookup additions.");
+}
+const nativeWords = source.words || [];
+const pinnedEnglish = glossLanguage === "eng" && source.dictDate === "2026-11-02";
+const editorialFile = supplement ? "spanish-lookup-editorial.json" : pinnedEnglish ? "english-lookup-editorial.json" : "";
+const editorial = editorialFile ? JSON.parse(await readFile(new URL(editorialFile, import.meta.url), "utf8")) : {};
+const nativeGlossEdits = pinnedEnglish ? {
+  houteisokudo: {gloss: "statutory speed limit (the default when no speed limit is posted)", replaceJmdictGloss: {
+    entryId: "2839237",
+    text: "default legal speed limit (in Japan, 60 km/h for cars on ordinary roads, 100 km/h on highways)",
+    discard: ["national speed limit"],
+  }},
+  zeiritsu: {gloss: "tax rate", replaceJmdictGloss: {entryId: "1382210", text: "tariff"}},
+  shoumikigen: {gloss: "best-before date", replaceJmdictGloss: {entryId: "1351980", text: "best-before date (on food)",
+    discard: ["use-by date", "expiry date", "expiration date"]}},
+} : editorial;
+for (const [romaji, {gloss, replaceJmdictGloss}] of Object.entries(nativeGlossEdits)) {
+  if (!replaceJmdictGloss) continue;
+  const {entryId, text, discard = [], substitutions = {}} = replaceJmdictGloss;
+  const word = nativeWords.find(candidate => candidate.id === entryId);
+  const edits = Object.entries(substitutions);
+  const replacements = new Map([[text, gloss], ...edits]);
+  const originals = new Set([...replacements.keys(), ...discard]);
+  const originalGlosses = word?.sense.flatMap(sense => sense.gloss)
+    .filter(candidate => candidate.lang === glossLanguage && originals.has(candidate.text));
+  if ([...replacements.values()].some(replacement => !replacement?.trim())
+      || !word?.kana.length || word.kana.some(reading => exampleSearch.romanizeReading(reading.text) !== romaji)
+      || originals.size !== discard.length + edits.length + 1 || originalGlosses.length !== originals.size
+      || new Set(originalGlosses.map(candidate => candidate.text)).size !== originals.size)
+    throw new Error(`Invalid native ${glossLanguage} gloss replacement: ${romaji} (${entryId}).`);
+  for (const sense of word.sense) sense.gloss = sense.gloss.filter(candidate =>
+    candidate.lang !== glossLanguage || !discard.includes(candidate.text));
+  for (const candidate of originalGlosses) candidate.text = replacements.get(candidate.text) ?? candidate.text;
+}
+const sourceWords = supplement ? [...nativeWords, ...supplement.words] : nativeWords;
+const nativeKeys = supplement ? new Set() : null;
+const nativeLegacyKeys = new Set();
+const legacyReadings = new Map();
+const readingKey = /^[a-z]+(?:'[a-z]+)*$/;
 const candidates = Object.create(null);
 const headCandidates = Object.create(null);
 const lemmaCandidates = Object.create(null);
@@ -137,47 +182,68 @@ const nounKeys = new Set();
 const pronounKeys = new Set();
 // -tachi, -ra, and -gata refer to groups of animate beings. JMdict has no
 // animacy tag, so admit only head glosses that clearly name people or animals.
-const personGloss = /^(?:I|you|he|she|we|they|person|people|human|child|children|baby|adult|man|woman|men|women|boy|girl|mother|father|parent|brother|sister|son|daughter|friend|student|teacher|instructor|doctor|nurse|worker|employee|customer|guest|colleague|neighbor|neighbour|grandmother|grandfather|uncle|aunt|cousin|husband|wife|police officer|soldier|president|king|queen|prince|princess|gentleman|lady)(?:\b|$)/i;
-const animalGloss = /^(?:animal|cat|dog|bird|pet|horse|cow|pig|sheep|goat|rabbit|mouse|rat|lion|tiger|bear|wolf|fox|deer|monkey|fish|insect)(?:\b|$)/i;
+const personGloss = glossLanguage === "spa" ? /^(?:yo|tú|usted(?:es)?|él|ella(?:s)?|ellos|nosotr[oa]s|persona|gente|humano|niñ[oa]|bebé|adult[oa]|hombre|mujer|madre|padre|herman[oa]|hij[oa]|amig[oa]|estudiante|maestr[oa]|profesor|profesora|doctor|médic[oa]|enfermer[oa]|trabajador|empleado|cliente|invitado|compañero|vecino|abuel[oa]|tí[oa]|prim[oa]|espos[oa]|policía|soldado|presidente|rey|reina)(?!\p{L})/iu
+  : /^(?:I|you|he|she|we|they|person|people|human|child|children|baby|adult|man|woman|men|women|boy|girl|mother|father|parent|brother|sister|son|daughter|friend|student|teacher|instructor|doctor|nurse|worker|employee|customer|guest|colleague|neighbor|neighbour|grandmother|grandfather|uncle|aunt|cousin|husband|wife|police officer|soldier|president|king|queen|prince|princess|gentleman|lady)(?:\b|$)/i;
+const animalGloss = glossLanguage === "spa" ? /^(?:animal|gat[oa]|perr[oa]|ave|pájaro|mascota|caballo|vaca|cerdo|oveja|cabra|conejo|ratón|rata|león|tigre|oso|lobo|zorro|ciervo|mono|pez|insecto)(?!\p{L})/iu
+  : /^(?:animal|cat|dog|bird|pet|horse|cow|pig|sheep|goat|rabbit|mouse|rat|lion|tiger|bear|wolf|fox|deer|monkey|fish|insect)(?:\b|$)/i;
 const inflectableTags = new Set([
   "v1", "v1-s", "v5u", "v5u-s", "v5k", "v5k-s", "v5g", "v5s", "v5t", "v5n", "v5b", "v5m", "v5r", "v5r-i", "v5aru",
   "vs-i", "vs-s", "vs", "vk", "adj-i", "adj-ix", "adj-na", "cop",
 ]);
-for (const word of source.words || []) {
+for (const [wordIndex, word] of sourceWords.entries()) {
+  const supplemental = wordIndex >= nativeWords.length;
   for (const reading of word.kana || []) {
-    const romaji = kanaToHepburn(reading.text);
-    if (!/^[a-z]+(?:'[a-z]+)*$/.test(romaji)) continue;
-    const rank = wordRank(word, reading);
-    const posTags = [...new Set((word.sense || []).flatMap((sense) => sense.partOfSpeech || []))];
-    const isParticle = posTags.includes("prt");
+    const legacy = kanaToHepburn(reading.text);
+    const spelling = exampleSearch.romanizeReading(reading.text);
+    const romaji = readingKey.test(spelling) ? spelling : legacy;
+    if (!readingKey.test(romaji)) continue;
+    if (supplemental && nativeKeys.has(romaji)) continue;
+    const kanji = reading.appliesToKanji?.includes("*") ? word.kanji?.map(form => form.text) : reading.appliesToKanji;
+    const senses = (word.sense || []).filter(sense =>
+      (!sense.appliesToKana?.length || sense.appliesToKana.includes("*") || sense.appliesToKana.includes(reading.text))
+      && (!sense.appliesToKanji?.length || sense.appliesToKanji.includes("*")
+        || kanji?.some(spelling => sense.appliesToKanji.includes(spelling))));
+    const glosses = senses.flatMap(sense => sense.gloss || [])
+      .filter(gloss => gloss.lang === glossLanguage && gloss.text?.trim())
+      .map(gloss => gloss.text.trim());
+    if (!glosses.length) continue;
+    const posTags = new Set(senses.flatMap(sense => sense.partOfSpeech || []));
+    const rank = wordRank(word, reading, posTags);
+    const isParticle = posTags.has("prt");
     const aliases = new Set([romaji]);
     const normalizedReading = normalizeKana(reading.text);
     if (isParticle && normalizedReading === "は") aliases.add("wa");
     if (isParticle && normalizedReading === "へ") aliases.add("e");
     if (isParticle && normalizedReading === "を") aliases.add("wo");
-    const englishGlosses = (word.sense || []).flatMap((sense) => sense.gloss || [])
-      .filter((gloss) => gloss.lang === "eng" && gloss.text?.trim())
-      .map((gloss) => gloss.text.trim());
-    if (!englishGlosses.length) continue;
-    if (posTags.includes("n")) nounKeys.add(romaji);
-    if (posTags.includes("pn")) pronounKeys.add(romaji);
-    if (posTags.includes("n") || posTags.includes("pn")) {
-      const gloss = englishGlosses[0];
+    if (legacy !== romaji && readingKey.test(legacy)) {
+      if (!legacyReadings.has(legacy)) legacyReadings.set(legacy, new Set());
+      legacyReadings.get(legacy).add(romaji);
+      if (!supplemental) nativeLegacyKeys.add(legacy);
+    }
+    if (supplemental) {
+      for (const alias of aliases) if (nativeKeys.has(alias)) aliases.delete(alias);
+    } else if (nativeKeys) {
+      for (const alias of aliases) nativeKeys.add(alias);
+    }
+    if (posTags.has("n")) nounKeys.add(romaji);
+    if (posTags.has("pn")) pronounKeys.add(romaji);
+    if (posTags.has("n") || posTags.has("pn")) {
+      const gloss = glosses[0];
       const kind = personGloss.test(gloss) ? "person" : animalGloss.test(gloss) ? "animal" : "";
       if (kind && (!groupHeads[romaji] || rank > groupHeads[romaji][1])) {
         groupHeads[romaji] = [gloss, rank, kind];
       }
     }
     for (const tag of posTags) {
-      if (inflectableTags.has(tag)) (lemmaCandidates[romaji] ||= []).push([tag, englishGlosses[0], rank]);
+      if (inflectableTags.has(tag)) (lemmaCandidates[romaji] ||= []).push([tag, glosses[0], rank]);
     }
     for (const alias of aliases) {
       const score = rank + (alias !== romaji && isParticle ? 60000 : 0);
-      (headCandidates[alias] ||= []).push({ text: englishGlosses[0], score, id: Number(word.id) || 0 });
+      (headCandidates[alias] ||= []).push({ text: glosses[0], score, id: Number(word.id) || 0 });
     }
-    for (const [senseIndex, sense] of (word.sense || []).entries()) {
+    for (const [senseIndex, sense] of senses.entries()) {
       for (const gloss of sense.gloss || []) {
-        if (gloss.lang !== "eng" || !gloss.text.trim()) continue;
+        if (gloss.lang !== glossLanguage || !gloss.text.trim()) continue;
         for (const alias of aliases) {
           const entry = candidates[alias] ||= [];
           const score = rank + (alias !== romaji && isParticle ? 60000 : 0);
@@ -185,6 +251,74 @@ for (const word of source.words || []) {
         }
       }
     }
+  }
+}
+
+let reviewedReadings = 0;
+let preferredMeanings = 0;
+if (editorialFile) {
+  const entries = new Map(learnerIndex.entries.map(entry => [entry.id, entry]));
+  const editorialVerbClasses = {v1: "verb-ichidan", v5k: "verb-godan", v5g: "verb-godan", v5s: "verb-godan", v5m: "verb-godan", v5b: "verb-godan",
+    v5r: "verb-godan", v5t: "verb-godan", v5u: "verb-godan", v5aru: "verb-godan", vk: "verb-irregular",
+    "adj-i": "adjective-i", "adj-ix": "adjective-i", "adj-na": "adjective-na", cop: "auxiliary"};
+  for (const [romaji, review] of Object.entries(editorial)) {
+    const present = Boolean(candidates[romaji]);
+    const reviews = Array.isArray(review) ? review : [review];
+    if (!reviews.length || new Set(reviews.map(row => row.source)).size !== reviews.length)
+      throw new Error(`Duplicate or empty reviewed ${glossLanguage} entries: ${romaji}.`);
+    for (const {source: entryId, gloss, preferred, inflection, suruGloss} of reviews) {
+      const entry = entries.get(entryId);
+      if (!entry || exampleSearch.romanizeReading(entry.reading) !== romaji || !readingKey.test(romaji) || !gloss?.trim())
+        throw new Error(`Invalid reviewed ${glossLanguage} reading: ${romaji} (${entryId}).`);
+      if (inflection && !entry.pos_tags?.includes(editorialVerbClasses[inflection]))
+        throw new Error(`Invalid reviewed ${glossLanguage} inflection: ${romaji} (${entryId}, ${inflection}).`);
+      if (suruGloss && (!entry.pos_tags?.includes("verb-suru") || !suruGloss.trim()))
+        throw new Error(`Invalid reviewed ${glossLanguage} suru verb: ${romaji} (${entryId}).`);
+      if (present && !preferred) continue;
+
+      const sourceRank = wordRank({kanji: [{text: entry.headword}]},
+        {text: entry.reading, appliesToKanji: ["*"], common: entry.vocabulary_tier === "basic"},
+        new Set(inflection ? [inflection] : []));
+      const nativeScore = present ? Math.max(...headCandidates[romaji].map(head => head.score)) : 0;
+      const score = present ? Math.max(sourceRank, nativeScore) + 1 : sourceRank;
+      const alreadyFirst = present && headCandidates[romaji].some(head => head.score === nativeScore && head.text === gloss);
+      if (!alreadyFirst) {
+        (candidates[romaji] ||= []).push({text: gloss, score, senseIndex: 0, id: 0});
+        (headCandidates[romaji] ||= []).push({text: gloss, score, id: 0});
+      }
+      const noun = entry.pos_tags?.includes("noun");
+      const pronoun = entry.pos_tags?.includes("pronoun");
+      if (noun) nounKeys.add(romaji);
+      if (pronoun) pronounKeys.add(romaji);
+      if (noun || pronoun) {
+        const kind = personGloss.test(gloss) ? "person" : animalGloss.test(gloss) ? "animal" : "";
+        if (kind && (!groupHeads[romaji] || score > groupHeads[romaji][1])) groupHeads[romaji] = [gloss, score, kind];
+      }
+      if (inflection) (lemmaCandidates[romaji] ||= []).push([inflection, gloss, score]);
+      if (entry.pos_tags?.includes("verb-suru")) {
+        const completeExpression = entry.pos_tags.includes("expression") && romaji.endsWith("suru");
+        const lemma = completeExpression ? ["vs-i", suruGloss || gloss, score]
+          : suruGloss ? ["vs", suruGloss, score, gloss] : ["vs", gloss, score];
+        (lemmaCandidates[romaji] ||= []).push(lemma);
+      }
+      if (present && !alreadyFirst) preferredMeanings++;
+    }
+    if (!present && candidates[romaji]) reviewedReadings++;
+  }
+}
+
+// Keep earlier spellings available wherever a real reading does not already
+// own that spelling. For example, きにゅう owns kinyuu and きんゆう owns kin'yuu.
+for (const [legacy, readings] of legacyReadings) {
+  if (candidates[legacy]) continue;
+  for (const romaji of readings) {
+    (candidates[legacy] ||= []).push(...candidates[romaji]);
+    (headCandidates[legacy] ||= []).push(...headCandidates[romaji]);
+    if (lemmaCandidates[romaji]) (lemmaCandidates[legacy] ||= []).push(...lemmaCandidates[romaji]);
+    if (nounKeys.has(romaji)) nounKeys.add(legacy);
+    if (pronounKeys.has(romaji)) pronounKeys.add(legacy);
+    const group = groupHeads[romaji];
+    if (group && (!groupHeads[legacy] || group[1] > groupHeads[legacy][1])) groupHeads[legacy] = group;
   }
 }
 
@@ -246,6 +380,13 @@ for (const lemma of ["ii", "aru", "gozaru", "da", "desu"]) {
 
 const payload = JSON.stringify({
   source: "JMdict (EDRDG), distributed as jmdict-simplified 3.6.2",
+  ...(glossLanguage === "spa" && { language: "es" }),
+  ...(supplement && { lookupAdditions: {
+    readings: Object.keys(lookup).filter(key => !nativeKeys.has(key) && !nativeLegacyKeys.has(key)).length,
+    reviewedReadings,
+    preferredMeanings,
+    sources: supplement.sources,
+  } }),
   frequencySource: "FrequencyWords Japanese OpenSubtitles 2018",
   learnerTierSource: "TKG Japanese-English Learner's Deck basic/core tiers (commit 32c267cbfa7756a2e3542657772759d92d4e2420)",
   dictDate: source.dictDate,

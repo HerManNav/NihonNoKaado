@@ -28,5 +28,37 @@
       "hiragana": "このもんだいのこたえはなんですか。",
       "english": "What is the answer to this question?"
     }
+  },
+  {
+    "sourceEntryId": "02668_kumi",
+    "sourceExampleId": "02668_kumi_ex2",
+    "oldSourceExampleId": "02668_kumi_ex1",
+    "reason": "The previous example used the verb kumu. The replacement shows the noun kumi meaning a group.",
+    "oldExample": {
+      "romaji": "chiimu wo kunde shiai ni deru.",
+      "hiragana": "ちーむをくんでしあいにでる。",
+      "english": "To form a team and enter the match."
+    },
+    "newExample": {
+      "romaji": "kono kumi ha tsuyoi chiimu da.",
+      "hiragana": "このくみはつよいちーむだ。",
+      "english": "This group is a strong team."
+    }
+  },
+  {
+    "sourceEntryId": "01919_atari",
+    "sourceExampleId": "01919_atari_ex7",
+    "oldSourceExampleId": "01919_atari_ex4",
+    "reason": "The previous example used the verb ataru. The replacement shows the noun atari meaning contact on impact.",
+    "oldExample": {
+      "romaji": "ya ga mato ni atatta.",
+      "hiragana": "やがまとにあたった。",
+      "english": "The arrow hit the target."
+    },
+    "newExample": {
+      "romaji": "batto no atari ga ii.",
+      "hiragana": "ばっとのあたりがいい。",
+      "english": "The bat makes good contact."
+    }
   }
 ]

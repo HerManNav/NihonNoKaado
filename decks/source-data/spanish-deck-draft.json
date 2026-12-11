@@ -22621,43 +22621,33 @@
       "english": "grupo, equipo, set",
       "examples": [
         {
-          "romaji": "chiimu wo kunde shiai ni deru.",
-          "hiragana": "ちーむをくんでしあいにでる。",
-          "english": "Para formar un equipo y entrar en el partido.",
+          "romaji": "kono kumi wa tsuyoi chiimu da.",
+          "hiragana": "このくみはつよいちーむだ。",
+          "english": "Este grupo forma un equipo fuerte.",
           "wordMeanings": [
             {
+              "romaji": "kono",
+              "meaning": "este"
+            },
+            {
+              "romaji": "kumi",
+              "meaning": "grupo, equipo"
+            },
+            {
+              "romaji": "wa",
+              "meaning": "marcador de tema"
+            },
+            {
+              "romaji": "tsuyoi",
+              "meaning": "fuerte"
+            },
+            {
               "romaji": "chiimu",
-              "meaning": "equipo",
-              "entryId": "03858_chiimu",
-              "senseNumber": 1
+              "meaning": "equipo"
             },
             {
-              "romaji": "wo",
-              "meaning": "marcador de objeto directo",
-              "entryId": "00422_wo",
-              "senseNumber": 1
-            },
-            {
-              "romaji": "kunde",
-              "meaning": "forma en -te de kumu (formar)",
-              "entryId": "02050_kumu",
-              "senseNumber": 2
-            },
-            {
-              "romaji": "shiai",
-              "meaning": "partido",
-              "entryId": "01601_shiai",
-              "senseNumber": 1
-            },
-            {
-              "romaji": "ni",
-              "meaning": "destino",
-              "entryId": "00314_ni",
-              "senseNumber": 1
-            },
-            {
-              "romaji": "deru",
-              "meaning": "participar"
+              "romaji": "da",
+              "meaning": "es (cópula informal)"
             }
           ]
         }
@@ -27189,25 +27179,14 @@
       "english": "ganar un premio, recibir un premio",
       "examples": [
         {
-          "romaji": "noo beru shou wo jushou shita.",
+          "romaji": "nooberushou wo jushou shita.",
           "hiragana": "のーべるしょうをじゅしょうした。",
           "english": "Recibió el Premio Nobel.",
           "wordMeanings": [
             {
-              "romaji": "noo",
-              "meaning": "no",
-              "entryId": "00324_noo"
-            },
-            {
-              "romaji": "beru",
-              "meaning": "campana",
-              "entryId": "01379_beru",
-              "senseNumber": 1
-            },
-            {
-              "romaji": "shou",
-              "meaning": "premio",
-              "entryId": "03227_shou",
+              "romaji": "nooberushou",
+              "meaning": "Premio Nobel",
+              "entryId": "31186_nooberushou",
               "senseNumber": 1
             },
             {
@@ -42591,38 +42570,29 @@
       "english": "golpe, impacto",
       "examples": [
         {
-          "romaji": "ya ga mato ni atatta.",
-          "hiragana": "やがまとにあたった。",
-          "english": "La flecha golpeó el objetivo.",
+          "romaji": "batto no atari ga ii.",
+          "hiragana": "ばっとのあたりがいい。",
+          "english": "El bate hace buen contacto con la pelota.",
           "wordMeanings": [
             {
-              "romaji": "ya",
-              "meaning": "flecha",
-              "entryId": "10461_ya",
-              "senseNumber": 1
+              "romaji": "batto",
+              "meaning": "bate"
+            },
+            {
+              "romaji": "no",
+              "meaning": "enlaza el bate con el contacto"
+            },
+            {
+              "romaji": "atari",
+              "meaning": "contacto del bate con la pelota"
             },
             {
               "romaji": "ga",
-              "meaning": "marcador de sujeto",
-              "entryId": "00051_ga",
-              "senseNumber": 1
+              "meaning": "marcador de sujeto"
             },
             {
-              "romaji": "mato",
-              "meaning": "objetivo",
-              "entryId": "19356_mato",
-              "senseNumber": 1
-            },
-            {
-              "romaji": "ni",
-              "meaning": "destino o marcador objetivo",
-              "entryId": "00314_ni"
-            },
-            {
-              "romaji": "atatta",
-              "meaning": "pasado de ataru (golpear)",
-              "entryId": "01860_ataru",
-              "senseNumber": 1
+              "romaji": "ii",
+              "meaning": "bueno, bien logrado"
             }
           ]
         }

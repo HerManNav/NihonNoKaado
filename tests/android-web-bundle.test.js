@@ -5,6 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const vm = require('node:vm');
 const {execFileSync} = require('node:child_process');
+const {gzipSync} = require('node:zlib');
 const root = path.resolve(__dirname,'..');
 const shared = ['index.html','favicon-cards.png','favicon-cards-light-v2.png','favicon.js','styles.css','app.js','export-storage.js','deck-core.js','word-form-lookup.js',
   'deck-sync-core.js','deck-sync.js','example-search.js','example-suggestions.js','language.js','tutorial.js',
@@ -22,21 +23,30 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     write(wordmarkPath, wordmark);
     const fixtures = {
       'manifest.json':JSON.stringify({decks:[{file:'english/starter.json',spanishFile:'spanish/starter.json'}]}),
-      'example-suggestions.json':JSON.stringify({format:2,parts:[{file:'example-suggestions/part-000.json'}],constructionSpellings:[{japanese:'matteite',meaning:'to wait',language:'en'}]}),
+      'example-suggestions.json':JSON.stringify({format:2,parts:[{file:'example-suggestions/part-000.json',
+        spanish:{file:'example-suggestions-es/part-000.json.gz'}}],constructionSpellings:[{japanese:'matteite',meaning:'to wait',language:'en'}]}),
       'example-suggestions/part-000.json':JSON.stringify({format:2,records:[]}),
+      'example-suggestions-es/part-000.json.gz':Buffer.from([31,139,8,0]),
+      'word-entry-index.json':JSON.stringify({format:1,words:[],extra:{k:'word-entry-extra/k.json'}}),
+      'word-entry-extra/k.json':JSON.stringify({format:1,words:[]}),
       'english/starter.json':'{"cards":[]}', 'spanish/starter.json':'{"cards":[]}',
       'romaji-english-test.json.gz':Buffer.from([31,139,8,0]),
+      'romaji-spanish-test.json.gz':Buffer.from([31,139,8,0]),
     };
     for (const [file,bytes] of Object.entries(fixtures)) write(`decks/${file}`,bytes);
     write('decks/source-data/maintenance.json','not an app asset');
     write('decks/unused.json','obsolete');
     write('android-app/www/decks/source-data/old-source.json','stale source');
     write('android-app/www/decks/example-suggestions/part-999.json','stale part');
+    write('android-app/www/dictionaries/romaji-english-stale.json','obsolete duplicate lookup');
+    write('android-app/www/dictionary-core.js','obsolete dictionary script');
     write('android-app/www/launch_wordmark.png','stale wordmark path');
     execFileSync(process.execPath,[path.join(directory,'android-app/scripts/copy-web.mjs')],{encoding:'utf8'});
     for (const file of shared) assert.deepEqual(fs.readFileSync(path.join(directory,'android-app/www',file)),fs.readFileSync(path.join(root,file)));
     assert.deepEqual(fs.readFileSync(path.join(directory, 'android-app/www', wordmarkPath)), wordmark);
     assert.equal(fs.existsSync(path.join(directory, 'android-app/www/launch_wordmark.png')), false);
+    assert.equal(fs.existsSync(path.join(directory, 'android-app/www/dictionaries')), false);
+    assert.equal(fs.existsSync(path.join(directory, 'android-app/www/dictionary-core.js')), false);
     assert.ok(fs.readFileSync(path.join(directory, 'android-app/www/index.html'), 'utf8')
       .includes(`<h1 id="app-title"><img src="${wordmarkPath}" alt="NihonNoKaado"`));
     for (const file of Object.keys(fixtures)) assert.deepEqual(fs.readFileSync(path.join(directory,'android-app/www/decks',file)),fs.readFileSync(path.join(directory,'decks',file)));
@@ -61,6 +71,31 @@ test('Android copy includes runtime examples and lookups, and removes obsolete m
     fs.rmSync(directory,{recursive:true,force:true});
   }
   assert.equal(fs.existsSync(directory),false);
+});
+
+test('bundled dictionary loader reads packaged JSON on Android and gzip in browsers', async () => {
+  const script = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const loader = script.match(/^async function fetchBundledCompressedJson\([\s\S]*?^\}/m)[0];
+  const part = 'decks/example-suggestions-es/part-000.json';
+  const payload = {format: 1, translations: [['Habla en inglés.', ['en']]]};
+  const json = JSON.stringify(payload);
+  for (const {native, missingFirst, expected, body} of [
+    {native: true, missingFirst: false, expected: [part], body: json},
+    {native: false, missingFirst: false, expected: [`${part}.gz`], body: gzipSync(json)},
+    {native: false, missingFirst: true, expected: [`${part}.gz`, part], body: json},
+  ]) {
+    const calls = [];
+    const load = vm.runInNewContext(`(${loader})`, {
+      window: native ? {Capacitor: {isNativePlatform: () => true}} : {},
+      Blob, Response, DecompressionStream,
+      fetch: async (url) => {
+        calls.push(url);
+        return missingFirst && calls.length === 1 ? new Response(null, {status: 404}) : new Response(body);
+      },
+    });
+    assert.deepEqual(await load(`${part}.gz`, 'revision'), payload);
+    assert.deepEqual(calls, expected.map(file => `${file}?v=revision`));
+  }
 });
 
 test('browser tabs select the beveled favicon only when light mode matches', () => {

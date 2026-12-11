@@ -5,7 +5,8 @@ const examples = deck.cards.flatMap(card => card.examples);
 const spanish = require('../decks/spanish/most-common-2000-es.json');
 const components = require('../scripts/suru-components.json');
 
-test('every recognized compound explains both base components in both languages', () => {
+test('every recognized compound explains both base components in both languages', async () => {
+  const {componentTip} = await import('../scripts/suru-tip-components.mjs');
   let checked = 0;
   for (const [i, card] of deck.cards.entries()) for (const [j, example] of card.examples.entries()) {
     for (const [k, word] of example.wordMeanings.entries()) {
@@ -14,8 +15,9 @@ test('every recognized compound explains both base components in both languages'
         || /of ([a-z]+?)suru\b/.exec(word.meaning)?.[1];
       if (!stem || ['tas', 'ut'].includes(stem)) continue;
       assert(components[stem], `Missing noun gloss for ${stem}`);
-      assert(word.meaning.includes(`Base compound: ${stem} (${components[stem].en}) + suru (to do).`));
-      assert(spanish.cards[i].examples[j].wordMeanings[k].meaning.includes(`Verbo base: ${stem} (${components[stem].es}) + suru (hacer).`));
+      const entries = [word.entryId, example.wordMeanings[k - 1]?.entryId];
+      assert(word.meaning.includes(componentTip(stem, components, 'en', entries)));
+      assert(spanish.cards[i].examples[j].wordMeanings[k].meaning.includes(componentTip(stem, components, 'es', entries)));
       checked++;
     }
   }

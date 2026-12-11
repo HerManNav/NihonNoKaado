@@ -79,6 +79,7 @@ const cases = [
   },
   {
     deck: 2000, card: "hou", english: "The station is in the north direction.",
+    publishedEnglish: "The station is to the north.",
     owner: "01139_hou", exampleId: "01139_hou_ex1", sense: 1,
     tokens: [
       [1, "wa", "00079_ha", /topic marker/i],
@@ -100,6 +101,7 @@ const cases = [
   },
   {
     deck: 2000, card: "kisha", english: "A reporter came to do an interview.",
+    publishedEnglish: "A reporter came to gather material for a story.",
     owner: "14170_kisha", exampleId: "14170_kisha_ex1", sense: 1,
     tokens: [
       [3, "ni", "00314_ni", /(?:purpose|in order to|for.*interview)/i],
@@ -133,7 +135,8 @@ const cases = [
   {
     deck: 2000, card: "you", english: "It looks like it's going to rain.",
     owner: "01114_you", exampleId: "01114_you_ex1", sense: 1,
-    tokens: [[3, "you", "01114_you", /(?:seem|appear|looks like)/i]],
+    sourceTokenForms: {3: "よう⟦だ→だ：09496_da⟧"},
+    tokens: [[3, "you", "26593_youda", /^you da \(it seems or looks as if\)$/i]],
   },
   {
     deck: 2000, card: "toki", english: "Time passes quickly, doesn't it?",
@@ -252,8 +255,8 @@ test("curated expectations are backed by pinned TKG sentences and linked headwor
         `${fixture.exampleId}: incomplete token fixture`);
       if (entryId !== null) sourceUrl(entryId);
       if (entryId !== null && entryId !== fixture.owner) {
-        assert(example.japanese.includes(`：${entryId}⟧`),
-          `${fixture.exampleId} does not link ${entryId}: ${ownerUrl}`);
+        const source = fixture.sourceTokenForms?.[position] ?? `：${entryId}⟧`;
+        assert(example.japanese.includes(source), `${fixture.exampleId} lacks ${source}: ${ownerUrl}`);
       }
     }
   }
@@ -262,12 +265,13 @@ test("curated expectations are backed by pinned TKG sentences and linked headwor
 });
 
 for (const fixture of cases) {
+  const publishedEnglish = fixture.publishedEnglish ?? fixture.english;
   for (const [position, romaji, entryId, meaning, morphology] of fixture.tokens) {
-    test(`${fixture.deck}-word ${fixture.card}: ${romaji} in “${fixture.english}”`, () => {
+    test(`${fixture.deck}-word ${fixture.card}: ${romaji} in “${publishedEnglish}”`, () => {
       const matches = decks.get(fixture.deck).cards.filter((card) => card.japanese === fixture.card
-        && card.examples?.some((example) => example.english === fixture.english));
+        && card.examples?.some((example) => example.english === publishedEnglish));
       assert.equal(matches.length, 1, `Expected one card with this example; ${sourceUrl(fixture.owner)}`);
-      const example = matches[0].examples.find((item) => item.english === fixture.english);
+      const example = matches[0].examples.find((item) => item.english === publishedEnglish);
       const visibleWords = words(example.romaji);
       assert.equal(visibleWords[position], romaji, `Sentence segmentation changed; review ${sourceUrl(fixture.owner)}`);
       assert(Array.isArray(example.wordMeanings), `Missing contextual meanings for ${sourceUrl(fixture.owner)}`);

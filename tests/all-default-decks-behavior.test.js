@@ -12,7 +12,7 @@ const specs = [
   ] })),
   ...[500, 1000, 2000].map(size => ({ size, checks: [
     ['toshokan de benkyou shimasu.', 'shimasu', /compound verb: benkyou \+ shimasu.*polite/i],
-    ['chiba ken ni sundeimasu.', 'sundeimasu', /sumu.*sunde \+ imasu.*continuing/i],
+    ['chiba ken ni sundeimasu.', 'sundeimasu', /^live, reside.*continuing state with sunde \+ imasu.*sumu/i],
     ['ame ga futte iru.', 'futte', /furu.*futte \+ iru/i],
     ['tsuki ga kirei da.', 'kirei', /beautiful.*na-adjective.*plain copula/i],
   ] })),

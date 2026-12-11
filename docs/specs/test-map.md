@@ -31,7 +31,7 @@ For Drive sync, run `node --test sync-server/worker.test.mjs tests/deck-sync-cor
 | Annotation integrity | `default-example-annotations.test.js`, `default-example-provenance.test.js`, `contextual-example-meanings.test.js`, `context-editorial-regressions.test.js` | Token alignment, source/sense references, selected editorial expectations |
 | Build reproduction and corpus | `lookup-build.test.js`, `context-generation.test.js`, `example-corpus.test.js` | Rebuilt lookup hash, annotation check, corpus parts/hashes/counts/size/source validity |
 | Independent references | `independent-translation-reference.test.js`, `independent-ranking.test.js` | Finite source-linked translation/form and independent TKG commonness checks |
-| Android | `android-web-bundle.test.js`, `android-launch-theme.test.js` | Copy fixture, script order, runtime exclusions, theme config |
+| Android | `android-web-bundle.test.js`, `android-launch-theme.test.js`, `LaunchArtworkTest.java` | Copy fixture, script order, runtime exclusions, theme config, on-device splash artwork geometry and crop |
 
 ## Known limits
 

@@ -5,7 +5,7 @@
   "indexFile": "tkg-entries-index-32c267cb.json",
   "indexSha256": "991e92a8dfc56ddc9fb94278b57b60e54776f02e2182c965b7a0f5d721fa4f75",
   "cardRecords": 3650,
-  "candidateEntries": 1482,
+  "candidateEntries": 1484,
   "mode": "linked-targets",
   "archives": [
     {
@@ -76,9 +76,9 @@
     },
     {
       "file": "tkg-linked-entries-32c267cb-0011.json.gz",
-      "entries": 100,
-      "bytes": 102536,
-      "sha256": "bc5ec326e2e664aeda3574e8b5612edbd665878fc7fe91cd23d65dea9ce6e188"
+      "entries": 102,
+      "bytes": 103717,
+      "sha256": "4ec75dab77d5e7cd1f603c1ae2f361190963a94ed1b4d0a292280f2928b440cd"
     },
     {
       "file": "tkg-linked-entries-32c267cb-0012.json.gz",

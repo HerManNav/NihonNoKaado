@@ -1,4 +1,6 @@
 {
+  "itchi": {"en": "agreement, coincidence", "es": "acuerdo, coincidencia"},
+  "kyousei": {"en": "compulsion, coercion", "es": "imposición, coacción"},
   "ai": {
     "en": "love",
     "es": "amor",
@@ -824,6 +826,10 @@
   "mansai": {
     "en": "full load",
     "es": "carga completa"
+  },
+  "manzoku": {
+    "en": "satisfaction",
+    "es": "satisfacción"
   },
   "matomegai": {
     "en": "bulk buying",

@@ -3,7 +3,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.JapaneseExampleSearch = api;
 })(globalThis, function createSearch(wordForms) {
-  const {parseContinuousForm,describeContinuousForm,continuousForms} = wordForms;
+  const {parseContinuousForm,describeContinuousForm,continuousForms,findContinuingMeanings} = wordForms;
   const tokens = value => String(value || "").match(/[A-Za-z]+(?:['’][A-Za-z]+)*/g) || [];
   const text = value => String(value || "").normalize("NFKC").toLowerCase().replace(/’/g, "'").replace(/[\u200b\ufeff]/g, '').trim();
   const kanaRows = [
@@ -54,6 +54,17 @@
     const key = wordKey(value);
     return !key ? [] : key.includes("'") ? [key, key.replace(/'/g, "")] : [key];
   };
+  function affixKey(value) {
+    const form = romanizeReading(value).replace(/[~〜～…‐-―−]/g, "-");
+    const key = wordKey(form.replace(/[\s\-·・]/g, ""))
+      .replace(/^(nakute|te|de)ha(?=(?:nari|nara|ike))/, "$1wa")
+      .replace(/^((?:nai)?wakeni)ha(?=ikanai$)/, "$1wa")
+      .replace(/^(to)ha(?=kagiranai$)/, "$1wa")
+      .replace(/^(hazu|wakede)ha(?=(?:nai|arimasen)$)/, "$1wa")
+      .replace(/^tohaie$/, "towaie");
+    if (!key) return "";
+    return (form.startsWith("-") ? "-" : "") + key + (form.endsWith("-") ? "-" : "");
+  }
   const sentenceKey = value => tokens(value).map(text).join(" ");
   const bracketClose = {'(':')','[':']','{':'}','【':'】'};
   const closingBrackets = new Set(Object.values(bracketClose));
@@ -180,6 +191,6 @@
     }
     return previous[right.length] <= limit ? previous[right.length] : Infinity;
   }
-  return {tokens, text, wordKey, wordKeys, romanizeReading, sentenceKey, meaningParts, meaningHead, overlap, senseScore, naturalness, spellingDistance,
-    parseContinuousForm,describeContinuousForm,continuousForms};
+  return {tokens, text, wordKey, wordKeys, affixKey, romanizeReading, sentenceKey, meaningParts, meaningHead, overlap, senseScore, naturalness, spellingDistance,
+    parseContinuousForm,describeContinuousForm,continuousForms,findContinuingMeanings};
 });

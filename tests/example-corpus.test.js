@@ -41,6 +41,11 @@ test('the complete corpus has broad coverage, accurate counts, verified hashes, 
   assert.ok(manifest.uniqueSentences >= 110_000);
   assert.ok(manifest.searchKeys >= 200_000);
   assert.ok(manifestBytes.length <= 20_000_000);
+  const reviewedHeadwordGlosses = new Map([
+    ['08955_ichigan:1', 'single-lens camera (reflex or mirrorless)'],
+    ['28050_shinkeika:1', 'department of psychiatry or neurology (depending on the hospital)'],
+    ['28194_hakuhyou:1', 'blank ballot; blank vote'],
+  ]);
   const sources = new Map();
   const sourceManifest = JSON.parse(fs.readFileSync(path.join(root, 'source-data/tkg-suggestion-entries-32c267cb-manifest.json')));
   for (const archive of sourceManifest.archives) {
@@ -66,7 +71,12 @@ test('the complete corpus has broad coverage, accurate counts, verified hashes, 
       if (row.sourceExampleId) {
         assert.ok(row.entryId && row.senseNumber);
         assert.ok(sources.get(row.sourceOwnerId || row.entryId)?.examples.has(row.sourceExampleId));
-        assert.equal(sources.get(row.entryId)?.senses.get(row.senseNumber), row.meaning);
+        const sourceMeaning = sources.get(row.entryId)?.senses.get(row.senseNumber);
+        assert.ok(sourceMeaning);
+        if (row.language === 'en') {
+          const reviewedMeaning = reviewedHeadwordGlosses.get(`${row.entryId}:${row.senseNumber}`);
+          assert.equal(row.meaning, reviewedMeaning ?? sourceMeaning);
+        } else assert.ok(row.language === 'es' && row.reviewed && row.meaning.trim());
       }
       // Every base reading is routed to the part containing its examples.
       assert.ok(manifest.index[search.wordKey(row.japanese)].includes(manifest.parts.indexOf(descriptor)));

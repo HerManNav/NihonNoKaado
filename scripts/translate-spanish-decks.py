@@ -12,7 +12,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = Path(os.environ["TEMP"]) / "japan-cards-strong-translation"
-sys.path.insert(0, str(WORK))
 
 DATA = ROOT / "decks" / "source-data"
 CACHE = DATA / "spanish-translation-candidates.json"
@@ -114,58 +113,64 @@ def segments():
             for word in example["wordMeanings"]:
                 yield word["meaning"].split(" Base compound: ")[0], True
 
-cache = json.loads(CACHE.read_text(encoding="utf8")) if CACHE.exists() else {}
-needed = set()
-for text, grammar in segments():
-    for protected, value in parts(text, grammar):
-        value = value.strip()
-        if not protected and re.search(r"[A-Za-z]", value) and value not in cache:
-            needed.add(value)
-needed = sorted(needed, key=lambda s: (len(s), s))
-print(f"{len(needed)} uncached segments", flush=True)
-if needed:
-    if "--cached-only" in sys.argv:
-        raise RuntimeError("Missing cached translations; run with the offline model first.")
-    import ctranslate2
-    from transformers import MarianTokenizer
-    tokenizer = MarianTokenizer.from_pretrained(str(WORK / "source-model"), local_files_only=True)
-    translator = ctranslate2.Translator(str(WORK / "ct2-model"), device="cpu", compute_type="int8", intra_threads=4, inter_threads=1)
-start = time.time()
-for offset in range(0, len(needed), 32):
-    batch = needed[offset:offset+32]
-    encoded = [tokenizer.convert_ids_to_tokens(tokenizer.encode(s)) for s in batch]
-    results = translator.translate_batch(encoded, beam_size=4, return_scores=True, max_decoding_length=256)
-    for text, result in zip(batch, results):
-        translation = tokenizer.decode(tokenizer.convert_tokens_to_ids(result.hypotheses[0]), skip_special_tokens=True)
-        if text.startswith("to ") and translation.lower().startswith("para "):
-            translation = translation[5:]
-        cache[text] = {"translation": translation, "score": result.scores[0]}
-    save_json(CACHE, cache)
-    print(f"{min(offset+32,len(needed))}/{len(needed)} segments in {time.time()-start:.1f}s", flush=True)
+def main():
+    sys.path.insert(0, str(WORK))
+    cache = json.loads(CACHE.read_text(encoding="utf8")) if CACHE.exists() else {}
+    needed = set()
+    for text, grammar in segments():
+        for protected, value in parts(text, grammar):
+            value = value.strip()
+            if not protected and re.search(r"[A-Za-z]", value) and value not in cache:
+                needed.add(value)
+    needed = sorted(needed, key=lambda s: (len(s), s))
+    print(f"{len(needed)} uncached segments", flush=True)
+    if needed:
+        if "--cached-only" in sys.argv:
+            raise RuntimeError("Missing cached translations; run with the offline model first.")
+        import ctranslate2
+        from transformers import MarianTokenizer
+        tokenizer = MarianTokenizer.from_pretrained(str(WORK / "source-model"), local_files_only=True)
+        translator = ctranslate2.Translator(str(WORK / "ct2-model"), device="cpu", compute_type="int8", intra_threads=4, inter_threads=1)
+    start = time.time()
+    for offset in range(0, len(needed), 32):
+        batch = needed[offset:offset+32]
+        encoded = [tokenizer.convert_ids_to_tokens(tokenizer.encode(s)) for s in batch]
+        results = translator.translate_batch(encoded, beam_size=4, return_scores=True, max_decoding_length=256)
+        for text, result in zip(batch, results):
+            translation = tokenizer.decode(tokenizer.convert_tokens_to_ids(result.hypotheses[0]), skip_special_tokens=True)
+            if text.startswith("to ") and translation.lower().startswith("para "):
+                translation = translation[5:]
+            cache[text] = {"translation": translation, "score": result.scores[0]}
+        save_json(CACHE, cache)
+        print(f"{min(offset+32,len(needed))}/{len(needed)} segments in {time.time()-start:.1f}s", flush=True)
 
-overrides = json.loads((ROOT / "scripts/spanish-translation-overrides.json").read_text(encoding="utf8"))
+    overrides = json.loads((ROOT / "scripts/spanish-translation-overrides.json").read_text(encoding="utf8"))
 
-def translate(text, grammar=False):
-    if grammar:
-        # The shared builder adds the reviewed Spanish component explanation.
-        text = text.split(" Base compound: ")[0]
-    if text in overrides:
-        return overrides[text]
-    output = ""
-    for protected, value in parts(text, grammar):
-        stripped = value.strip()
-        if protected or not re.search(r"[A-Za-z]", value):
-            output += value
-        else:
-            output += value[:len(value)-len(value.lstrip())] + overrides.get(stripped, cache[stripped]["translation"]) + value[len(value.rstrip()):]
-    return output
+    def translate(text, grammar=False):
+        if grammar:
+            # The shared builder adds the reviewed Spanish component explanation.
+            text = text.split(" Base compound: ")[0]
+        if text in overrides:
+            return overrides[text]
+        output = ""
+        for protected, value in parts(text, grammar):
+            stripped = value.strip()
+            if protected or not re.search(r"[A-Za-z]", value):
+                output += value
+            else:
+                output += value[:len(value)-len(value.lstrip())] + overrides.get(stripped, cache[stripped]["translation"]) + value[len(value.rstrip()):]
+        return output
 
-draft = json.loads(json.dumps(source))
-for card in draft["cards"]:
-    card["english"] = translate(card["english"])
-    for example in card["examples"]:
-        example["english"] = translate(example["english"])
-        for word in example["wordMeanings"]:
-            word["meaning"] = translate(word["meaning"], True)
-save_json(DATA / "spanish-deck-draft.json", draft)
-print("Saved draft for editorial review.", flush=True)
+    draft = json.loads(json.dumps(source))
+    for card in draft["cards"]:
+        card["english"] = translate(card["english"])
+        for example in card["examples"]:
+            example["english"] = translate(example["english"])
+            for word in example["wordMeanings"]:
+                word["meaning"] = translate(word["meaning"], True)
+    save_json(DATA / "spanish-deck-draft.json", draft)
+    print("Saved draft for editorial review.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

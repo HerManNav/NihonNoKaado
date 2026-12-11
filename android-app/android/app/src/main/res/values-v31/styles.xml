@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <dimen name="launch_branding_width">200dp</dimen>
+    <dimen name="launch_branding_height">80dp</dimen>
+    <dimen name="launch_branding_bottom">60dp</dimen>
     <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBarLaunch.Base">
-        <item name="android:windowSplashScreenBrandingImage">@drawable/launch_wordmark</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/launch_branding</item>
+        <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
     </style>
 </resources>

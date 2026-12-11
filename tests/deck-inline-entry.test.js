@@ -50,6 +50,6 @@ test("web shortcut labels appear above their corresponding buttons", () => {
 });
 
 test("Tab from example romaji skips the editable hiragana input in both add surfaces", () => {
-  assert.match(app, /event\.key === "Tab" && !event\.shiftKey && isExampleRomajiField[\s\S]*?previousButton && !previousButton\.disabled \? previousButton[\s\S]*?target\?\.focus\(\)/);
-  assert.match(app, /event\.key === "Tab" && !event\.shiftKey && event\.target\.matches\("\.meaning-example-romaji"\)[\s\S]*?previousButton && !previousButton\.disabled \? previousButton[\s\S]*?\.focus\(\)/);
+  assert.match(app, /event\.key === "Tab" && !event\.shiftKey && isExampleRomajiField\) \{\s*event\.preventDefault\(\);\s*group\?\.querySelector\("\.deck-entry-example-english"\)\?\.focus\(\)/);
+  assert.match(app, /event\.key === "Tab" && !event\.shiftKey && event\.target\.matches\("\.meaning-example-romaji"\)\) \{\s*event\.preventDefault\(\);\s*group\.querySelector\("\.meaning-example-english"\)\?\.focus\(\)/);
 });

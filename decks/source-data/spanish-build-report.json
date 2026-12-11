@@ -1,8 +1,8 @@
 {
-  "sourceHash": "0d96add164993e677d3e178079149689320f8463cc39d88c0e0b8bc5bc02fd86",
+  "sourceHash": "9ad6158b22ce71883016914b5a7037ab5b8cb838569f47b99548520e1c23390d",
   "cards": 2000,
   "examples": 2000,
-  "annotations": 9685,
+  "annotations": 9683,
   "sizes": [
     50,
     100,
@@ -10,5 +10,6 @@
     1000,
     2000
   ],
-  "review": "First 100 manually translated; remaining candidates reviewed for lexical errors and structural anomalies. Not independently proofread in full."
+  "editorialCards": 1512,
+  "review": "First 100 manually translated. Cards 101–2,000 use machine-assisted drafts with grammar templates and source-based editorial corrections tracked by card."
 }

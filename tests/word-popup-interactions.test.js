@@ -28,6 +28,7 @@ class Element {
     this.dataset = {};
     this.hidden = false;
     this.disabled = false;
+    this.value = "";
     this.parentElement = null;
     this.style = {
       setProperty(name, value) { this[name] = value; },
@@ -65,6 +66,11 @@ class Element {
       node.parentElement = this;
       this.childNodes.push(node);
     }
+  }
+  after(node) {
+    if (!this.parentElement) return;
+    node.parentElement = this.parentElement;
+    this.parentElement.childNodes.splice(this.parentElement.childNodes.indexOf(this) + 1, 0, node);
   }
   replaceChildren(...nodes) { this.childNodes.forEach((node) => { node.parentElement = null; }); this.childNodes = []; this.append(...nodes); }
   addEventListener(type, listener) { const list = this.listeners.get(type) || []; list.push(listener); this.listeners.set(type, list); }
@@ -121,8 +127,9 @@ function makeSession({ realLookup = false, fetchLookup = false, savedCards = nul
     JapaneseCardsCore: core,
     JapaneseExampleSuggestions: require("../example-suggestions.js"),
     JapaneseWordFormLookup: realLookup ? require("../word-form-lookup.js")
-      : { findWordMeanings: (key, _data, previous) => [`${key}:${previous || "none"}`] },
+      : { findWordMeanings: (key, data, previous) => data.lookup?.[key] || [`${key}:${previous || "none"}`] },
     innerWidth: 400,
+    innerHeight: 700,
     setTimeout: () => 1,
     clearTimeout() {},
     addEventListener() {},
@@ -162,6 +169,80 @@ function makeSession({ realLookup = false, fetchLookup = false, savedCards = nul
 }
 
 async function settlePopup() { await Promise.resolve(); await Promise.resolve(); }
+
+test("pressing and holding an editable example resolves the word at that position", async () => {
+  const {context, document, window, popup} = makeSession();
+  const field = new Element("input");
+  const group = new Element();
+  group.append(field);
+  field.rect = {left: 100, top: 180, bottom: 204};
+  field.clientLeft = 1;
+  field.scrollLeft = 20;
+  field.value = "neko mo neko";
+  const style = {fontStyle: "normal", fontWeight: "400", fontSize: "16px", fontFamily: "sans-serif",
+    paddingLeft: "9px", letterSpacing: "normal"};
+  window.getComputedStyle = () => style;
+  const createElement = document.createElement.bind(document);
+  document.createElement = tag => tag === "canvas"
+    ? {getContext: () => ({measureText: value => ({width: value.length * 10})})}
+    : createElement(tag);
+  let timer;
+  window.setTimeout = callback => { timer = callback; return 1; };
+  window.clearTimeout = () => { timer = null; };
+  const annotations = [{romaji: "neko", meaning: "First cat"}, {romaji: "mo", meaning: "also"},
+    {romaji: "neko", meaning: "Second cat"}];
+  context.testInput = field;
+  context.testGroup = group;
+  context.testAnnotations = {wordMeanings: annotations};
+  vm.runInContext("setupExampleWordLookup(testInput, testGroup, () => true, () => testAnnotations)", context);
+
+  const held = pointer(field, "touch", 179, 190);
+  field.emit("pointerdown", held);
+  field.emit("pointerup", held);
+  assert.equal(timer, null, "a tap must not request a meaning");
+  field.emit("pointerdown", held);
+  field.emit("pointermove", pointer(field, "touch", 197, 190));
+  assert.equal(timer, null, "a moved finger must not request a meaning");
+  field.emit("pointerdown", held);
+  timer();
+  const menu = pointer(field, "touch", 179, 190);
+  field.emit("contextmenu", menu);
+  assert.equal(menu.defaultPrevented, false);
+  field.emit("pointerup", held);
+  document.emit("click", held);
+  assert.equal(popup.hidden, false);
+  assert.equal(popup.textContent, "Second cat");
+  assert.equal(popup.style.top, "212px");
+  assert.equal(popup.style.maxHeight, "480px");
+  assert.ok(popup.classList.contains("is-below"));
+  assert.equal(field.value, "neko mo neko");
+  group.emit("input", {target: field});
+  assert.equal(popup.hidden, true);
+
+  context.testAnnotations = null;
+  context.lookupData.lookup = {neko: ["neko:mo", "cat (second sense)"]};
+  field.emit("pointerdown", pointer(field, "mouse", 179, 190));
+  timer();
+  await settlePopup();
+  assert.deepEqual(popup.children.map(line => line.textContent), ["neko:mo", "cat (second sense)"]);
+  assert.equal(window.JapaneseCardsHandleBack(), true);
+  assert.equal(popup.hidden, true);
+
+  context.lookupData.lookup = {bideoshoppu: ["video shop"]};
+  field.value = "bideo・shoppu";
+  field.emit("pointerdown", pointer(field, "touch", 155, 190));
+  timer();
+  await settlePopup();
+  assert.equal(popup.textContent, "video shop");
+  field.emit("pointerup", pointer(field, "touch", 155, 190));
+  assert.equal(window.JapaneseCardsHandleBack(), true);
+
+  field.value = "neko・inu";
+  field.emit("pointerdown", pointer(field, "touch", 150, 190));
+  timer();
+  await settlePopup();
+  assert.equal(popup.textContent, "inu:none");
+});
 
 test("saved dictionaries migrate to the deck storage key without losing cards", () => {
   const { context, persistedValues } = makeSession({ legacySavedCards: [{ japanese: "neko", english: "cat" }] });

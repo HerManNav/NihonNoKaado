@@ -19,6 +19,9 @@
 
   const translations = new Map(Object.entries({
     "Did you mean…?": "¿Querías decir…?",
+    "Grammar meanings": "Significados gramaticales",
+    "Word suggestions": "Sugerencias de palabras",
+    "No meaning found for this word.": "No se encontró el significado de esta palabra.",
     "Spelling suggestions": "Sugerencias de escritura",
     "Fill in Japanese (romaji), hiragana, and the meaning above first.": "Primero rellena japonés (romaji), hiragana y el significado de arriba.",
     "Next example": "Siguiente ejemplo",
@@ -120,6 +123,9 @@
     "Whole deck": "Todo el mazo",
     "Start session": "Empezar sesión",
     "Romaji meanings use ": "Los significados en romaji usan ",
+    "Some Spanish meanings draw on the ": "Algunos significados en español se basan en el ",
+    "Korean Basic Dictionary": "Diccionario básico del coreano",
+    " from the National Institute of Korean Language (": " del Instituto Nacional de la Lengua Coreana (",
     " by James William Breen and EDRDG. The lookup uses ": " de James William Breen y EDRDG. La búsqueda usa ",
     " to help rank results. Both sources are licensed under ": " para ordenar los resultados. Ambas fuentes están bajo la licencia ",
     "Browse default decks": "Explorar mazos predeterminados",

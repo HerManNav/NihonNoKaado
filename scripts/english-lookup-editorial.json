@@ -1,0 +1,18 @@
+{
+  "tsuiukkari": {"source":"19558_tsuiukkari","gloss":"inadvertently, in an unguarded moment","preferred":true},
+  "muishikini": {"source":"19892_muishikini","gloss":"without realizing it, without thinking","preferred":true},
+  "kinkokei": {"source":"23731_kinkokei","gloss":"imprisonment without compulsory labor (former Japanese penalty)","preferred":true},
+  "yaba": {"source":"10780_yaba","gloss":"oh no!, uh-oh!, wow! (casual exclamation)","preferred":true},
+  "datsuryoku": {"source":"10659_datsuryoku","gloss":"loss of strength, going limp; deadpan or low-key style","preferred":true},
+  "kakochou": {"source":"25144_kakochou","gloss":"family register of the deceased; something consigned to the past","preferred":true},
+  "gushou": {"source":"22942_gushou","gloss":"concrete representation; figurative or representational art","preferred":true},
+  "fudesaki": {"source":"19866_fudesaki","gloss":"tip of a brush; penmanship or style of writing","preferred":true},
+  "tabearuku": {"source":"20274_tabearuku","gloss":"to try food at different places; to snack while walking","preferred":true,"inflection":"v5k"},
+  "shukushuku": {"source":"06033_shukushuku","gloss":"solemnly and quietly; steadily and methodically","preferred":true},
+  "hakuhyou": {"source":"28194_hakuhyou","gloss":"blank ballot; white ballot indicating approval in a Diet vote","preferred":true},
+  "gachinko": {"source":"21362_gachinko","gloss":"a serious contest; for real, in earnest","preferred":true},
+  "botchi": {"source":"05868_bocchi","gloss":"alone, by oneself; a loner (colloquial)","preferred":true,"inflection":"adj-na"},
+  "torikobosu": {"source":"10027_torikobosu","gloss":"to drop or let slip; to miss a chance or fail to secure a result","preferred":true,"inflection":"v5s"},
+  "yakudokoro": {"source":"18445_yakudokoro","gloss":"a part played by an actor; a role or function in a given situation","preferred":true},
+  "shouhikigen": {"source":"06077_shouhikigen","gloss":"use-by date","preferred":true}
+}

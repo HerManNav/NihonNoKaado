@@ -244,6 +244,7 @@ let suppressFlashcardClickTimeout = null;
 let deniedSwipeFeedbackTimeout = null;
 let romajiLookup = null;
 let romajiLookupPromise = null;
+let spanishRomajiLookupPromise = null;
 let activeRomajiToken = null;
 let activePopupMode = null;
 let activePopupPointer = null;
@@ -251,6 +252,17 @@ let wordPopupBlocksCardAdvance = false;
 let lastPointerType = "mouse";
 
 const exampleService = window.JapaneseExampleSuggestions.createService({
+  async loadEntryIndex() {
+    const response = await fetch("decks/word-entry-index.json", {cache: "no-cache"});
+    if (!response.ok) throw new Error(`Word entry request failed (${response.status}).`);
+    return response.json();
+  },
+  async loadEntryLetter(file) {
+    if (!/^word-entry-extra\/[a-z]\.json$/.test(file)) throw new Error("Invalid word entry index path.");
+    const response = await fetch(`decks/${file}`);
+    if (!response.ok) throw new Error(`Word entry request failed (${response.status}).`);
+    return response.json();
+  },
   async loadCorpus() {
     const response = await fetch("decks/example-suggestions.json", {cache: "no-cache"});
     if (!response.ok) throw new Error(`Example request failed (${response.status}).`);
@@ -262,6 +274,10 @@ const exampleService = window.JapaneseExampleSuggestions.createService({
     if (!response.ok) throw new Error(`Example request failed (${response.status}).`);
     return response.json();
   },
+  async loadSpanishPart(part) {
+    if (!/^example-suggestions-es\/part-\d+\.json\.gz$/.test(part.file)) throw new Error("Invalid Spanish example part path.");
+    return fetchBundledCompressedJson(`decks/${part.file}`, part.sha256);
+  },
   loadLookup: getRomajiLookup,
   findWordMeanings,
   normalizeWordMeanings,
@@ -270,23 +286,18 @@ const exampleControllers = new WeakMap();
 const activeExampleGroups = new WeakMap();
 const exampleGroupSelector = ".meaning-entry-group, .deck-entry-meaning-group";
 let exampleStatusId = 0;
+let refreshAddEntrySuggestions;
 
 function hasMatchingDeckWord(value) {
   return searchDeckCards(cards, value).length > 0;
 }
 
-function renderSpellingSuggestions(host, items = [], choose) {
-  const inline = host === wordList;
-  const panel = inline ? wordList.querySelector(".spelling-suggestions") : document.querySelector("#add-spelling-suggestions");
-  const empty = inline ? wordList.querySelector(".deck-search-empty") : document.querySelector("#add-deck-empty");
-  if (!panel || !empty) return;
+function renderSuggestionChoices(panel, headingText, items, choose) {
   panel.replaceChildren();
   panel.hidden = items.length === 0;
-  const value = inline ? wordList.querySelector(".deck-entry-japanese")?.value || "" : japaneseInput.value;
-  empty.hidden = items.length > 0 || hasMatchingDeckWord(value);
   if (!items.length) return;
   const heading = document.createElement("h3");
-  heading.textContent = "Did you mean…?";
+  heading.textContent = headingText;
   const list = document.createElement("ul");
   for (const item of items) {
     const row = document.createElement("li");
@@ -305,7 +316,79 @@ function renderSpellingSuggestions(host, items = [], choose) {
   panel.append(heading, list);
 }
 
-function setupExampleFields(group, row = null) {
+function renderSpellingSuggestions(host, items = [], choose) {
+  const inline = host === wordList;
+  const panel = inline ? wordList.querySelector(".deck-search-alternatives") : document.querySelector("#add-spelling-suggestions");
+  const empty = inline ? wordList.querySelector(".deck-search-empty") : document.querySelector("#add-deck-empty");
+  if (!panel || !empty) return;
+  const value = inline ? wordList.querySelector(".deck-entry-japanese")?.value || "" : japaneseInput.value;
+  empty.hidden = items.length > 0 || hasMatchingDeckWord(value);
+  renderSuggestionChoices(panel, "Did you mean…?", items, choose);
+}
+
+function setupEntrySuggestions(word, reading, host) {
+  const inline = host === wordList;
+  const panel = document.createElement("section");
+  panel.className = "spelling-suggestions grammar-suggestions";
+  panel.hidden = true;
+  panel.setAttribute("aria-label", "Word suggestions");
+  panel.setAttribute("aria-live", "polite");
+  word.after(panel);
+  let revision = 0;
+  let applying = false;
+  function clear() {
+    revision++;
+    panel.hidden = true;
+    panel.replaceChildren();
+  }
+  async function refresh() {
+    if (applying) return;
+    clear();
+    const japanese = word.value.trim();
+    if (!japanese) return;
+    const language = document.documentElement.lang === "es" ? "es" : "en";
+    const request = revision;
+    const isCurrent = () => revision === request && word.isConnected && word.value.trim() === japanese
+      && !(inline ? screens.deck : screens.add).hidden;
+    let items;
+    try { items = await exampleService.entryOptions({japanese, language}); }
+    catch { return; }
+    if (!isCurrent() || !items.length) return;
+    const heading = items[0].grammar && !items[0].correction && !items[0].completion ? "Grammar meanings" : "Did you mean…?";
+    renderSuggestionChoices(panel, heading, items, item => {
+      if (!isCurrent()) return;
+      const groups = [...host.querySelectorAll(exampleGroupSelector)];
+      const group = groups.find(candidate => !candidate.querySelector(".meaning-translation").value.trim()) || groups[0];
+      if (!group) return;
+      const meaning = group.querySelector(".meaning-translation");
+      const hasExample = [...group.querySelectorAll("input")].some(field => field !== meaning && field.value.trim());
+      clear();
+      if ((!item.grammar || item.correction || item.completion) && word.value !== item.japanese) {
+        applying = true;
+        if (!inline) hiraganaManuallyEdited = false;
+        reading.dataset.manuallyEdited = "false";
+        word.value = item.japanese;
+        word.dispatchEvent(new Event("input", {bubbles: true}));
+        applying = false;
+      }
+      const manuallyEdited = inline ? reading.dataset.manuallyEdited === "true" : hiraganaManuallyEdited;
+      if (!manuallyEdited || !reading.value.trim()) {
+        reading.value = item.hiragana || compactHiragana(romajiToHiragana(item.japanese.replace(/\bwa\b/g, "は")));
+      }
+      if (!meaning.value.trim() || (!item.correction && !hasExample && (inline || editingCardIndex === null))) {
+        meaning.value = item.meaning;
+      }
+      refreshExampleFields(host);
+      activeExampleGroups.set(host, group);
+      void exampleControllers.get(group)?.focus();
+    });
+  }
+  word.addEventListener("input", refresh);
+  if (!inline) host.addEventListener("reset", clear);
+  return refresh;
+}
+
+function setupExampleFields(group, row = null, savedExample = null) {
   const host = row ? wordList : cardForm;
   const prefix = row ? "deck-entry" : "meaning";
   const wrapper = group.querySelector(`.${prefix}-example-fields`);
@@ -403,6 +486,7 @@ function setupExampleFields(group, row = null) {
     meaning: group.querySelector(".meaning-translation").value.trim(),
     language: document.documentElement.lang === "es" ? "es" : "en",
   });
+  const isActive = () => group.isConnected && !(row ? screens.deck : screens.add).hidden;
   controller = window.JapaneseExampleSuggestions.createController({
     fields, getContext: context, suggest: (value, excluded) => exampleService.suggest(value, excluded),
     allSuggestions: exampleService.allSuggestions ? value => exampleService.allSuggestions(value) : undefined,
@@ -414,8 +498,13 @@ function setupExampleFields(group, row = null) {
       nextButton.setAttribute("aria-busy", String(busy));
       counter.textContent = `${position}/${total}`;
     },
-    canOfferAlternatives: () => activeExampleGroups.get(host) === group && !hasMatchingDeckWord(context().japanese)
-      && (row || editingCardIndex === null),
+    canOfferAlternatives: () => {
+      if (activeExampleGroups.get(host) !== group || (!row && editingCardIndex !== null)) return false;
+      const {japanese} = context();
+      const key = window.JapaneseExampleSearch.affixKey(japanese);
+      // Bound forms only offer explicitly recorded grammar corrections.
+      return key.startsWith("-") || key.endsWith("-") || !hasMatchingDeckWord(japanese);
+    },
     onAlternatives: items => renderSpellingSuggestions(host, items, item => {
       const word = row ? row.querySelector(".deck-entry-japanese") : japaneseInput;
       const reading = row ? row.querySelector(".deck-entry-hiragana") : hiraganaInput;
@@ -427,7 +516,7 @@ function setupExampleFields(group, row = null) {
       refreshExampleFields(host);
       fields[0].focus();
     }),
-    isActive: () => group.isConnected && !(row ? screens.deck : screens.add).hidden,
+    isActive,
     setStatus(message, state) {
       const locked = fields[0].disabled;
       wrapper.classList.toggle("example-fields-locked", locked);
@@ -456,6 +545,10 @@ function setupExampleFields(group, row = null) {
     }
   });
   exampleControllers.set(group, controller);
+  setupExampleWordLookup(fields[0], group, isActive, () => controller.currentAnnotatedExample() || (
+    savedExample?.romaji === fields[0].value && savedExample?.english === fields[2].value
+      && (savedExample.hiragana || romajiToHiragana(savedExample.romaji)) === fields[1].value ? savedExample : null
+  ));
   controller.refresh();
 }
 
@@ -488,8 +581,9 @@ function clearCardDependentFields(row = null) {
 }
 
 async function prepareExampleAnnotations(groups, japanese, examples) {
+  const language = document.documentElement.lang === "es" ? "es" : "en";
   return Promise.all(examples.map((example, index) => exampleService.analyze(example, {
-    japanese, meaning: groups[index].querySelector(".meaning-translation").value.trim(),
+    japanese, meaning: groups[index].querySelector(".meaning-translation").value.trim(), language,
   })));
 }
 
@@ -506,50 +600,169 @@ function hideWordTranslationPopup() {
   activePopupMode = null;
   activePopupPointer = null;
   wordTranslationPopup.hidden = true;
+  wordTranslationPopup.classList.remove("is-below");
   wordTranslationPopup.textContent = "";
 }
 
-async function getRomajiLookup() {
-  if (romajiLookup) return romajiLookup;
-  if (!romajiLookupPromise) {
-    romajiLookupPromise = (async () => {
-      try {
-        const deckPath = "decks/romaji-english-jmdict-2026-11-02";
-        const response = await fetch(`${deckPath}.json.gz?v=6`, { cache: "no-cache" });
-        let payload = null;
-        if (response.ok && typeof DecompressionStream === "function") {
-          try {
-            const compressed = await response.arrayBuffer();
-            const jsonStream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
-            payload = await new Response(jsonStream).json();
-          } catch (error) {
-            console.info("Using the uncompressed romaji lookup fallback.", error);
-          }
-        }
-        if (!payload) {
-          const fallbackResponse = await fetch(`${deckPath}.json?v=6`, { cache: "no-cache" });
-          if (!fallbackResponse.ok) throw new Error(`Deck request failed (${response.status}; fallback ${fallbackResponse.status}).`);
-          payload = await fallbackResponse.json();
-        }
-        if (payload.format !== 5) throw new Error("The lookup deck needs a refresh.");
-        romajiLookup = payload;
-        return romajiLookup;
-      } catch (error) {
-        console.warn("Romaji word lookup is unavailable.", error);
-        romajiLookupPromise = null;
-        return null;
-      }
-    })();
+async function fetchBundledCompressedJson(compressed, version, options) {
+  // Android's asset packager expands .gz files and strips the suffix.
+  const plain = compressed.slice(0, -3);
+  const variants = window.Capacitor?.isNativePlatform?.() ? [plain, compressed] : [compressed, plain];
+  let failure;
+  for (const file of variants) {
+    try {
+      const response = await fetch(`${file}?v=${version}`, options);
+      if (!response.ok) throw new Error(`Dictionary request failed (${response.status}).`);
+      if (file === plain) return await response.json();
+      const bytes = await response.arrayBuffer();
+      const header = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+      if (header[0] !== 0x1f || header[1] !== 0x8b) return await new Response(bytes).json();
+      const json = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return await new Response(json).json();
+    } catch (error) {
+      failure = error;
+    }
   }
-  return romajiLookupPromise;
+  throw failure;
+}
+
+async function getRomajiLookup(language = "en") {
+  const spanish = language === "es";
+  if (!spanish && romajiLookup) return romajiLookup;
+  const cached = spanish ? spanishRomajiLookupPromise : romajiLookupPromise;
+  if (cached) return cached;
+  const request = (async () => {
+    try {
+      const deckPath = spanish ? "decks/romaji-spanish-jmdict-2026-11-02" : "decks/romaji-english-jmdict-2026-11-02";
+      const payload = await fetchBundledCompressedJson(`${deckPath}.json.gz`, 6, {cache: "no-cache"});
+      if (payload.format !== 5) throw new Error("The lookup deck needs a refresh.");
+      if (!spanish) romajiLookup = payload;
+      return payload;
+    } catch (error) {
+      console.warn("Romaji word lookup is unavailable.", error);
+      if (spanish) spanishRomajiLookupPromise = null;
+      else romajiLookupPromise = null;
+      return null;
+    }
+  })();
+  if (spanish) spanishRomajiLookupPromise = request;
+  else romajiLookupPromise = request;
+  return request;
 }
 
 function positionWordTranslationPopup(x, y) {
+  const below = activePopupMode === "editor";
+  wordTranslationPopup.classList.toggle("is-below", below);
+  wordTranslationPopup.style.maxHeight = "";
   const bounds = wordTranslationPopup.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+  if (below && y + bounds.height + 16 > viewportBottom) {
+    activeRomajiToken.scrollIntoView({block: "center", inline: "nearest", behavior: "instant"});
+    y = activeRomajiToken.getBoundingClientRect().bottom;
+  }
   const left = Math.max(bounds.width / 2 + 8, Math.min(window.innerWidth - bounds.width / 2 - 8, x));
-  const top = Math.max(bounds.height + 8, y - 10);
+  const top = below ? y + 8 : Math.max(bounds.height + 8, y - 10);
+  if (below) {
+    const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+    wordTranslationPopup.style.maxHeight = `${Math.max(0, bottom - top - 8)}px`;
+  }
   wordTranslationPopup.style.left = `${left}px`;
   wordTranslationPopup.style.top = `${top}px`;
+}
+
+function renderWordTranslation(meanings) {
+  wordTranslationPopup.replaceChildren(...meanings.map((meaning) => {
+    const line = document.createElement("div");
+    line.className = "word-translation-line";
+    line.textContent = meaning;
+    return line;
+  }));
+  wordTranslationPopup.hidden = false;
+}
+
+function romajiWordAtPoint(field, clientX) {
+  const style = window.getComputedStyle(field);
+  const canvas = document.createElement("canvas").getContext("2d");
+  if (!canvas) return null;
+  canvas.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  if (style.letterSpacing !== "normal") canvas.letterSpacing = style.letterSpacing;
+  const x = clientX - field.getBoundingClientRect().left - field.clientLeft - parseFloat(style.paddingLeft) + field.scrollLeft;
+  let index = 0;
+  let previous = null;
+  for (const word of field.value.matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g)) {
+    const end = word.index + word[0].length;
+    const left = canvas.measureText(field.value.slice(0, word.index)).width;
+    if (x < left) return null;
+    if (x < canvas.measureText(field.value.slice(0, end)).width) {
+      const previousKey = previous && /^\s+$/.test(field.value.slice(previous.index + previous[0].length, word.index))
+        ? previous[0] : "";
+      const prefix = field.value.slice(0, word.index).match(/(?:[A-Za-z]+(?:['’][A-Za-z]+)*[·・･])+$/)?.[0] || "";
+      const suffix = field.value.slice(end).match(/^(?:[·・･][A-Za-z]+(?:['’][A-Za-z]+)*)+/)?.[0] || "";
+      const compound = prefix || suffix ? (prefix + word[0] + suffix).toLowerCase().replace(/’/g, "'").replace(/[·・･]/g, "") : "";
+      return {word: word[0], index, previousKey, compound};
+    }
+    previous = word;
+    index++;
+  }
+  return null;
+}
+
+function setupExampleWordLookup(field, group, isActive, getAnnotatedExample) {
+  let press = null;
+  function stop() {
+    if (press) window.clearTimeout(press.timer);
+    press = null;
+  }
+  function dismiss() {
+    stop();
+    if (activePopupMode === "editor" && activeRomajiToken === field) hideWordTranslationPopup();
+  }
+  async function show(gesture) {
+    if (press !== gesture || gesture.shown || !isActive() || field.value !== gesture.value) return;
+    gesture.shown = true;
+    activeRomajiToken = field;
+    activePopupMode = "editor";
+    activePopupPointer = gesture;
+    const {word, previousKey, index, compound} = gesture.targetWord;
+    const annotated = normalizeWordMeanings(getAnnotatedExample()?.wordMeanings, gesture.value)?.[index]?.meaning;
+    const language = document.documentElement.lang === "es" ? "es" : "en";
+    let meanings = annotated ? [annotated] : [];
+    if (!annotated) {
+      const lookup = await getRomajiLookup(language);
+      const key = compound && lookup?.lookup?.[compound] ? compound : word;
+      meanings = findWordMeanings(key, lookup, previousKey);
+    }
+    if (activePopupPointer !== gesture || !isActive() || field.value !== gesture.value) return;
+    renderWordTranslation(meanings.length ? meanings : ["No meaning found for this word."]);
+    positionWordTranslationPopup(gesture.x, field.getBoundingClientRect().bottom);
+  }
+  field.addEventListener("pointerdown", event => {
+    stop();
+    if (!event.isPrimary || event.button !== 0 || field.disabled || !field.value.trim()) return;
+    const targetWord = romajiWordAtPoint(field, event.clientX);
+    if (!targetWord) return;
+    const gesture = {targetWord, value: field.value, x: event.clientX, y: event.clientY,
+      pointerId: event.pointerId, pointerType: event.pointerType, shown: false};
+    press = gesture;
+    gesture.timer = window.setTimeout(() => { void show(gesture); }, 425);
+  });
+  field.addEventListener("pointermove", event => {
+    if (event.pointerId === press?.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) stop();
+  });
+  for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
+    field.addEventListener(type, event => { if (event.pointerId === press?.pointerId) stop(); });
+  }
+  field.addEventListener("contextmenu", () => {
+    if (press && press.pointerType !== "mouse") void show(press);
+  });
+  group.addEventListener("input", dismiss);
+  field.addEventListener("keydown", event => {
+    if (event.key === "Escape" && activePopupMode === "editor" && activeRomajiToken === field) {
+      event.preventDefault();
+      dismiss();
+    }
+  });
 }
 
 async function showWordTranslation(token, mode, x, y) {
@@ -565,7 +778,8 @@ async function showWordTranslation(token, mode, x, y) {
   if (token.dataset.contextMeaning) {
     meanings = [token.dataset.contextMeaning];
   } else {
-    const lookup = await getRomajiLookup();
+    const language = document.documentElement.lang === "es" ? "es" : "en";
+    const lookup = await getRomajiLookup(language);
     if (activeRomajiToken !== token) return;
     meanings = findWordMeanings(key, lookup, previousKey).slice(0, 1);
   }
@@ -574,13 +788,7 @@ async function showWordTranslation(token, mode, x, y) {
     hideWordTranslationPopup();
     return;
   }
-  wordTranslationPopup.replaceChildren(...meanings.map((meaning) => {
-    const line = document.createElement("div");
-    line.className = "word-translation-line";
-    line.textContent = meaning;
-    return line;
-  }));
-  wordTranslationPopup.hidden = false;
+  renderWordTranslation(meanings);
   if (mode === "hover") {
     const pointer = activePopupPointer || { x, y };
     positionWordTranslationPopup(pointer.x, pointer.y);
@@ -1076,7 +1284,10 @@ function showScreen(name, onShown = () => {}) {
   const update = () => {
     Object.entries(screens).forEach(([key, screen]) => { screen.hidden = key !== name; });
     if (name === "home") updateDeckCount();
-    if (name === "add") renderAddDeckMatches();
+    if (name === "add") {
+      renderAddDeckMatches();
+      void refreshAddEntrySuggestions?.();
+    }
     onShown();
     deckSync?.pausedViewEnded();
   };
@@ -1341,7 +1552,7 @@ function renderDeckList(highlightIndex = -1) {
   empty.className = "empty-word-list deck-search-empty";
   empty.textContent = "No matching words in this deck.";
   const suggestions = document.createElement("section");
-  suggestions.className = "spelling-suggestions";
+  suggestions.className = "spelling-suggestions deck-search-alternatives";
   suggestions.hidden = true;
   suggestions.setAttribute("aria-label", "Spelling suggestions");
   suggestions.setAttribute("aria-live", "polite");
@@ -1421,6 +1632,7 @@ function createDeckEntryRow() {
   buttonSpacer.setAttribute("aria-hidden", "true");
   row.append(spacer, details, buttonSpacer);
   setupExampleFields(firstMeaning, row);
+  setupEntrySuggestions(japanese, hiragana, wordList);
   return row;
 }
 
@@ -1881,7 +2093,7 @@ function addMeaningInput(value = "", example = {}) {
   });
   group.append(input, exampleFields);
   englishMeanings.append(group);
-  setupExampleFields(group);
+  setupExampleFields(group, null, example);
   return input;
 }
 
@@ -2549,6 +2761,7 @@ document.addEventListener("pointerdown", (event) => {
   lastPointerType = event.pointerType;
   const token = event.target instanceof Element ? event.target.closest(".romaji-token") : null;
   const popup = event.target instanceof Element ? event.target.closest(".word-translation-popup") : null;
+  if (activePopupMode === "editor" && !popup) hideWordTranslationPopup();
   if (event.pointerType !== "mouse" && !token && !popup) {
     if (!flashcard.contains(event.target)) wordPopupBlocksCardAdvance = false;
     hideWordTranslationPopup();
@@ -2556,6 +2769,7 @@ document.addEventListener("pointerdown", (event) => {
 });
 
 document.addEventListener("click", (event) => {
+  if (activePopupMode === "editor" && event.target === activeRomajiToken) return;
   const token = event.target instanceof Element ? event.target.closest(".romaji-token") : null;
   if (!token) {
     wordPopupBlocksCardAdvance = false;
@@ -3193,8 +3407,7 @@ japaneseInput.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     event.preventDefault();
     japaneseInput.value = "";
-    clearCardDependentFields();
-    renderAddDeckMatches();
+    japaneseInput.dispatchEvent(new Event("input", {bubbles: true}));
     return;
   }
   if (!shouldSkipHiraganaOnTab(event.key, event.shiftKey)) return;
@@ -3229,6 +3442,7 @@ hiraganaInput.addEventListener("input", () => { hiraganaManuallyEdited = true; }
 wordList.addEventListener("input", () => refreshExampleFields(wordList));
 cardForm.addEventListener("input", () => refreshExampleFields(cardForm));
 englishMeanings.querySelectorAll(".meaning-entry-group").forEach(group => setupExampleFields(group));
+refreshAddEntrySuggestions = setupEntrySuggestions(japaneseInput, hiraganaInput, cardForm);
 
 flashcard.addEventListener("pointerdown", startFlashcardDrag);
 flashcardScrollbar.addEventListener("input", () => {

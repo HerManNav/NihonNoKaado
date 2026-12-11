@@ -4,6 +4,7 @@ const { readFileSync } = require("node:fs");
 const vm = require("node:vm");
 const { searchDeckCards, romajiToHiragana } = require("../deck-core.js");
 const { createController } = require("../example-suggestions.js");
+const { affixKey } = require("../example-search.js");
 
 const source = readFileSync(require("node:path").join(__dirname, "..", "app.js"), "utf8");
 
@@ -66,6 +67,12 @@ class FakeElement {
     const index = this.parentNode.children.indexOf(this);
     node.parentNode = this.parentNode;
     this.parentNode.children.splice(index, 0, node);
+  }
+  after(node) {
+    if (!this.parentNode) return;
+    const index = this.parentNode.children.indexOf(this);
+    node.parentNode = this.parentNode;
+    this.parentNode.children.splice(index + 1, 0, node);
   }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   addEventListener(name, listener) { (this.listeners[name] ||= []).push(listener); }
@@ -144,7 +151,7 @@ function setup() {
   const empty = new FakeElement("p");
   empty.className = "empty-word-list deck-search-empty";
   const inlineSuggestions = new FakeElement("section");
-  inlineSuggestions.className = "spelling-suggestions";
+  inlineSuggestions.className = "spelling-suggestions deck-search-alternatives";
   inlineSuggestions.hidden = true;
   const wordList = new FakeElement("div");
   wordList._connected = true;
@@ -184,6 +191,7 @@ function setup() {
   };
   const window = {
     JapaneseExampleSuggestions: { createController },
+    JapaneseExampleSearch: { affixKey },
     clearTimeout: (id) => { window.clearedTimeouts.push(id); },
     clearedTimeouts: [],
   };
@@ -231,6 +239,7 @@ function setup() {
 
   vm.runInContext(getFunction("function renderDeckSearchWord", "const flashcard"), context);
   vm.runInContext(getFunction("function hasMatchingDeckWord", "async function prepareExampleAnnotations"), context);
+  vm.runInContext(getFunction("function romajiWordAtPoint", "async function showWordTranslation"), context);
   vm.runInContext(getFunction("function createDeckMeaningInput", "function showDeckMeaningHints"), context);
   vm.runInContext(getFunction("function createEntryExampleInput", "async function addDeckEntry"), context);
   vm.runInContext(getFunction("function addMeaningInput", "function renderSessionProgress"), context);

@@ -8,8 +8,8 @@ const specs = [
   { size: 50, visibleTokens: 214 },
   { size: 100, visibleTokens: 460 },
   { size: 500, visibleTokens: 2395 },
-  { size: 1000, visibleTokens: 4761 },
-  { size: 2000, visibleTokens: 9685 },
+  { size: 1000, visibleTokens: 4759 },
+  { size: 2000, visibleTokens: 9683 },
 ];
 // Keep this identical to the romaji token splitter in app.js. Punctuation and
 // whitespace are not popup targets; apostrophes within a word are retained.
@@ -95,8 +95,8 @@ test("reused examples have identical contextual annotations across all decks", (
       } else annotatedBySentence.set(key, example.wordMeanings);
     }
   }
-  assert.equal(tokenOccurrences, 17515, "Review changed total token coverage across all five decks");
-  assert.equal(uniqueSentences.size, 1992, "Review changed unique example count across all five decks");
+  assert.equal(tokenOccurrences, 17511, "Review changed total token coverage across all five decks");
+  assert.equal(uniqueSentences.size, 1991, "Review changed unique example count across all five decks");
 });
 
 test("every annotated default deck stays below the 25 MB per-file limit", () => {

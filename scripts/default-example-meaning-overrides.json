@@ -1604,16 +1604,6 @@
     "basis": "Reviewed in the pinned sentence context; selected wording retained."
   },
   {
-    "sourceExampleId": "02668_kumi_ex1",
-    "exampleRomaji": "chiimu wo kunde shiai ni deru.",
-    "index": 5,
-    "romaji": "deru",
-    "meaning": "participate",
-    "preserveProvenance": false,
-    "clearSense": true,
-    "basis": "Editorial correction using the pinned Japanese sentence and its English translation."
-  },
-  {
     "sourceExampleId": "03606_butai_ex1",
     "exampleRomaji": "haiyuu ga butai ni tatta.",
     "index": 3,
@@ -2977,16 +2967,6 @@
     "sourceExampleId": "23112_renmei_ex1",
     "exampleRomaji": "kokusai renmei ni kamei shita.",
     "index": 2,
-    "romaji": "ni",
-    "meaning": "destination or target marker",
-    "preserveProvenance": true,
-    "clearSense": true,
-    "basis": "Reviewed in the pinned sentence context; selected wording retained."
-  },
-  {
-    "sourceExampleId": "01919_atari_ex4",
-    "exampleRomaji": "ya ga mato ni atatta.",
-    "index": 3,
     "romaji": "ni",
     "meaning": "destination or target marker",
     "preserveProvenance": true,
@@ -6729,5 +6709,14 @@
     "meaning": "point of departure marker",
     "entryId": "00422_wo",
     "basis": "Pinned contextual regression: English sentence and Japanese construction determine this sense."
+  },
+  {
+    "sourceExampleId": "11867_jushou_ex1",
+    "exampleRomaji": "nooberushou wo jushou shita.",
+    "index": 0,
+    "romaji": "nooberushou",
+    "meaning": "Nobel Prize",
+    "basis": "The original Japanese has one proper name, ノーベル賞, attested as a single noun in TKG entry 31186_nooberushou.",
+    "entryId": "31186_nooberushou"
   }
 ]
