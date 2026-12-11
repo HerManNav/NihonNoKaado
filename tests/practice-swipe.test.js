@@ -100,7 +100,7 @@ function makeHarness() {
     sessionDirection: "japanese",
     originLanguage: { value: "japanese" },
     commitLearning(_card, grade) { context.lastCommit = { grade, deckId: context.sessionDeckId, direction: context.sessionDirection }; },
-    showSwipeDeniedFeedback() { context.denied = true; },
+    swipeRevealHint: new FakeElement(),
     resetFlashcardDrag() { context.flashcardDrag = null; flashcard.classList.remove("is-dragging"); flashcard.classList.add("is-drag-snap"); },
     clearFlashcardDragStyles() {},
     wordPopupBlocksCardAdvance: false,
@@ -127,7 +127,7 @@ function makeHarness() {
     "normalizeDeckWord", "isValidDeckId", "persistActiveDeckIdentity", "loadDeckIdentity", "defaultDeckIdentityId",
     "canonicalDeckContent", "startFlashcardDrag", "moveFlashcardDrag", "endFlashcardDrag", "cancelFlashcardDrag",
     "flashcardGradeThreshold", "flashcardReleaseSpeed", "commitCurrentGrade", "gradePracticeCard", "setGradeZonesEnabled",
-    "schedulePracticeAdvance", "prefersReducedPracticeMotion", "transitionFlashcardSwipe", "navigateWithFlashcardSwipe",
+    "schedulePracticeAdvance", "prefersReducedPracticeMotion", "transitionFlashcardSwipe", "navigateWithFlashcardSwipe", "showSwipeDeniedFeedback",
     "advanceReview", "finishPracticeAdvance", "cancelPracticeTimers", "handleFlashcardAction", "handlePracticeGradeAction",
     "renderPracticeSummary", "pickPracticeFinishLabel", "playPracticeConfetti", "loadLearningStore", "saveLearningStore", "learningWeightFromStore", "commitLearning",
     "migrateLearningKey",
@@ -151,9 +151,10 @@ test("the session finish button can choose any of ten distinct labels", () => {
   assert.ok(labels.some(([label]) => label === "Nothing will stop me! 💪"));
 });
 
-test("a left swipe on the current revealed card does not grade or advance", () => {
-  const { context, flashcard } = makeHarness();
+test("a left swipe on the current revealed card snaps back and plays the tap feedback without grading", () => {
+  const { context, flashcard, timers } = makeHarness();
   context.practicePhase = "revealed";
+  context.swipeRevealHint.classList.add("is-hidden");
   context.event = pointer(context, "touch", 160, 140);
   vm.runInContext("startFlashcardDrag(event)", context);
   context.event = pointer(context, "touch", 80, 130);
@@ -166,6 +167,15 @@ test("a left swipe on the current revealed card does not grade or advance", () =
   assert.equal(context.practicePhase, "revealed");
   assert.equal(flashcard.classList.contains("is-dragging"), false);
   assert.equal(flashcard.classList.contains("is-drag-snap"), true);
+  const feedback = timers.get(context.deniedSwipeFeedbackTimeout);
+  assert.ok(feedback);
+  feedback.fn();
+  assert.equal(flashcard.classList.contains("is-drag-snap"), false);
+  assert.equal(flashcard.classList.contains("is-denied-jitter"), true);
+  assert.equal(context.practiceCardStage.classList.contains("is-guiding-grade"), true);
+  assert.equal(context.swipeRevealHint.classList.contains("is-hidden"), true);
+  assert.equal(context.attemptGrades[0], null);
+  assert.equal(context.practiceIndex, 0);
   assert.equal(context.practiceAdvanceTimer, null);
 });
 

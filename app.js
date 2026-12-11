@@ -2606,14 +2606,18 @@ function navigateWithFlashcardSwipe(direction) {
 }
 
 function showSwipeDeniedFeedback() {
-  swipeRevealHint.classList.remove("is-hidden");
-  swipeRevealHint.classList.remove("is-fading");
-  swipeRevealHint.classList.add("is-attention");
+  const phase = practicePhase;
+  if (phase === "guessing") {
+    swipeRevealHint.classList.remove("is-hidden", "is-fading");
+    swipeRevealHint.classList.add("is-attention");
+  }
   resetFlashcardDrag();
   window.clearTimeout(deniedSwipeFeedbackTimeout);
   deniedSwipeFeedbackTimeout = window.setTimeout(() => {
+    if (practicePhase !== phase || reviewIndex !== null || flashcard.disabled) return;
     flashcard.classList.remove("is-drag-snap");
-    flashcard.classList.add("is-denied-jitter");
+    if (phase === "revealed") handleFlashcardAction();
+    else flashcard.classList.add("is-denied-jitter");
   }, 185);
 }
 
@@ -2664,11 +2668,13 @@ function endFlashcardDrag(event) {
     resetFlashcardDrag();
     return;
   }
-  if (axis === "horizontal" && Math.abs(deltaX) >= horizontalThreshold && deltaX < 0 && reviewIndex === null && practicePhase === "guessing") {
-    showSwipeDeniedFeedback();
-    return;
+  if (axis === "horizontal" && Math.abs(deltaX) >= horizontalThreshold) {
+    if (deltaX < 0 && reviewIndex === null && (practicePhase === "guessing" || practicePhase === "revealed")) {
+      showSwipeDeniedFeedback();
+      return;
+    }
+    if (navigateWithFlashcardSwipe(deltaX < 0 ? -1 : 1)) return;
   }
-  if (axis === "horizontal" && Math.abs(deltaX) >= horizontalThreshold && navigateWithFlashcardSwipe(deltaX < 0 ? -1 : 1)) return;
   resetFlashcardDrag();
 }
 

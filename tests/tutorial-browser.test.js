@@ -322,6 +322,47 @@ async function touchTrail(cdp, points, beforeRelease) {
   }
 }
 
+test("a forward swipe on a revealed card plays the same feedback as a tap", { skip: !chromium }, async t => {
+  for (const mobile of [false, true]) {
+    const page = await session(t, { language: "en", seen: true, saved: true, mobile, reducedMotion: "no-preference" });
+    const activate = (locator, options) => mobile ? locator.tap(options) : locator.click(options);
+    const card = page.locator("#flashcard");
+    const feedback = () => page.evaluate(() => ({
+      card: getComputedStyle(flashcard).animationName,
+      zones: [...document.querySelectorAll(".practice-drop-zone")].map(zone => {
+        const style = getComputedStyle(zone, "::before");
+        return [style.animationName, style.animationIterationCount];
+      }),
+    }));
+    await activate(page.locator("#start-button"));
+    const cardPress = { position: { x: 24, y: 30 } };
+    await activate(card, cardPress);
+    await page.waitForFunction(() => practicePhase === "revealed");
+    await activate(card, cardPress);
+    const tap = await feedback();
+    assert.deepEqual(tap, { card: "denied-jitter", zones: [["drop-zone-guide", "2"], ["drop-zone-guide", "2"]] });
+
+    await card.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+    const bounds = await card.boundingBox();
+    const x = Math.round(bounds.x + bounds.width * .75);
+    const y = Math.round(bounds.y + 30);
+    if (mobile) {
+      const cdp = await page.context().newCDPSession(page);
+      await touchTrail(cdp, [0, 40, 85, 130].map(distance => ({ x: x - distance, y })));
+    } else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 130, y, { steps: 4 });
+      await page.mouse.up();
+    }
+    await page.waitForFunction(() => flashcard.classList.contains("is-denied-jitter")
+      && !flashcard.classList.contains("is-drag-snap"));
+    assert.deepEqual(await feedback(), tap);
+    assert.equal(await page.evaluate(() => practiceIndex === 0 && practicePhase === "revealed" && attemptGrades[0] === null), true);
+    assert.equal(await page.locator("#swipe-reveal-hint").isVisible(), false);
+  }
+});
+
 test("touch grades both directions and sweeps hidden translations in the results", { skip: !chromium }, async t => {
   const page = await session(t, { language: "en", seen: true, saved: true, mobile: true, reducedMotion: "no-preference" });
   page.setDefaultTimeout(6000);
